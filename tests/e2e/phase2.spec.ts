@@ -59,12 +59,16 @@ test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ 
   await box.click();
   const size = async () => (await page.getByText("Boyut:").textContent())!.match(/([\d.]+) × ([\d.]+)/)!.slice(1).map(Number);
   const [w0, h0] = await size();
+  const pos0 = (await page.getByText("Konum:").textContent())!;
   const b = (await box.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 40, { steps: 5 });
   await page.mouse.up();
+  await expect.poll(async () => (await page.getByText("Konum:").textContent())!).not.toBe(pos0);
   await expect.poll(async () => (await box.boundingBox())!.x).toBeGreaterThan(b.x + 40);
+  await expect(page.locator(".handle")).toHaveCount(4);
+  await page.waitForTimeout(300);
   const b2 = (await box.boundingBox())!;
   await page.mouse.move(b2.x + b2.width, b2.y + b2.height);
   await page.mouse.down();
