@@ -53,7 +53,6 @@ test("sayfalar: döndür, sürükle-sırala, sil, boş sayfa, birleştir", async
 });
 
 test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ page }) => {
-  page.on("console", (m) => { if (/DRAGEND|MOVE/.test(m.text())) console.log("PAGE:", m.text()); });
   await load(page, "with-image.pdf");
   await page.getByRole("button", { name: "Metni Düzenle" }).click();
   const box = page.getByTestId("imgbox");

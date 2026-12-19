@@ -17,6 +17,7 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
 
   const start = (e: React.PointerEvent, kind: Drag["kind"], corner?: [number, number]) => {
     e.stopPropagation();
+    e.preventDefault(); // metin seçimi / yerel sürükle-bırak başlamasın (pointercancel'a yol açar)
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     set({ selection: { kind: "image", page, index: img.index, bbox: img.bbox } });
     // yeniden boyutlandırmada sabit kalan köşe (karşı köşe)
@@ -38,7 +39,6 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
   const move = (e: { clientX: number; clientY: number }) => {
     const d = ref.current;
     if (!d) return;
-    if (import.meta.env.DEV) console.log("MOVE", d.kind, e.clientX, e.clientY, d.sx, d.sy);
     const dx = (e.clientX - d.sx) / zoom;
     const dy = (e.clientY - d.sy) / zoom;
     let s = 1;
@@ -55,7 +55,6 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
     ref.current = null;
     setDrag(null);
     if (!d) return;
-    if (import.meta.env.DEV) console.log("DRAGEND", JSON.stringify({ k: d.kind, dx: d.dx, dy: d.dy, s: d.s, ax: d.ax, ay: d.ay, bbox: img.bbox, zoom }));
     if (d.kind === "move" && (Math.abs(d.dx) > 0.5 || Math.abs(d.dy) > 0.5)) void transformSelected([1, 0, 0, 1, d.dx, d.dy]);
     else if (d.kind === "resize" && Math.abs(d.s - 1) > 0.01) void transformSelected([d.s, 0, 0, d.s, d.ax! * (1 - d.s), d.ay! * (1 - d.s)]);
   }

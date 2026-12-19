@@ -43,6 +43,7 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #777; }
 
 .block.sel { outline: 2px solid #1a73e8; background: #1a73e822; }
+.imgbox, .imgbox * { user-select: none; -webkit-user-drag: none; }
 .imgbox { position: absolute; outline: 1px dashed #2e9d5b; cursor: move; touch-action: none; }
 .imgbox.sel { outline: 2px solid #2e9d5b; }
 .handle { position: absolute; width: 10px; height: 10px; background: #fff; border: 2px solid #2e9d5b; transform: translate(-50%, -50%); }
