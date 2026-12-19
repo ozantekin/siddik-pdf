@@ -1,0 +1,55 @@
+import { create } from "zustand";
+import type { SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
+
+export type Mode = "view" | "edit-text" | "add-text";
+
+export interface EditingState {
+  page: number;
+  block: TextBlock | null; // null → yeni metin kutusu
+  at?: { x: number; y: number };
+  text: string;
+  style: TextStyle;
+  originalFont?: string;
+}
+
+interface State {
+  fileName: string | null;
+  path: string | null;
+  sizes: { width: number; height: number }[];
+  zoom: number;
+  currentPage: number;
+  version: number; // her değişiklikte artar → sayfalar yeniden çizilir
+  mode: Mode;
+  editing: EditingState | null;
+  notice: { text: string; kind: "info" | "warn" | "error" } | null;
+  dirty: boolean;
+  styleTouched: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  hits: SearchHit[];
+  hitIndex: number;
+  searchOpen: boolean;
+  scrollTo: { page: number; y?: number; n: number } | null;
+  set: (p: Partial<State>) => void;
+}
+
+export const useStore = create<State>((set) => ({
+  fileName: null,
+  path: null,
+  sizes: [],
+  zoom: 1,
+  currentPage: 0,
+  version: 0,
+  mode: "view",
+  editing: null,
+  notice: null,
+  dirty: false,
+  styleTouched: false,
+  canUndo: false,
+  canRedo: false,
+  hits: [],
+  hitIndex: 0,
+  searchOpen: false,
+  scrollTo: null,
+  set: (p) => set(p),
+}));

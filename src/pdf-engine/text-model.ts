@@ -1,0 +1,45 @@
+export type Rect = [number, number, number, number]; // x0,y0,x1,y1 — sayfa uzayı (y aşağı)
+export type RGB = [number, number, number]; // 0..1
+
+export interface TextLine {
+  bbox: Rect;
+  x: number; // taban çizgisi başlangıcı
+  y: number; // taban çizgisi (y aşağı)
+  text: string;
+  fontName: string;
+  size: number;
+  color: RGB;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface TextBlock {
+  id: string;
+  bbox: Rect;
+  lines: TextLine[];
+}
+
+export type Align = "left" | "center" | "right" | "justify";
+
+export interface TextStyle {
+  fontKey: FontKey;
+  size: number;
+  color: RGB;
+  bold: boolean;
+  italic: boolean;
+  align: Align;
+  lineHeight: number; // çarpan
+}
+
+export type FontKey = "sans" | "serif" | "mono";
+
+export interface PageInfo {
+  width: number;
+  height: number;
+  hasText: boolean;
+}
+
+export interface SearchHit {
+  page: number;
+  rects: Rect[];
+}

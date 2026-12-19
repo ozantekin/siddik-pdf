@@ -17,6 +17,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium
       - run: npm run build
   windows-installer:
     needs: test

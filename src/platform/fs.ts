@@ -1,0 +1,35 @@
+export interface OpenedFile {
+  name: string;
+  path?: string; // Tauri'de gerçek yol; tarayıcıda yok
+  data: Uint8Array;
+}
+
+export interface FileSystem {
+  openDialog(): Promise<OpenedFile | null>;
+  save(path: string, data: Uint8Array, opts: { backup: boolean }): Promise<void>;
+  saveAsDialog(suggested: string, data: Uint8Array): Promise<string | null>;
+  readRecent(): string[];
+  pushRecent(path: string): void;
+  writeRecovery(name: string, data: Uint8Array): Promise<void>;
+  readRecovery(name: string): Promise<Uint8Array | null>;
+  clearRecovery(name: string): Promise<void>;
+}
+
+export const isTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export async function getFs(): Promise<FileSystem> {
+  if (isTauri()) return (await import("./fs.tauri")).tauriFs;
+  return (await import("./fs.browser")).browserFs;
+}
+
+export function loadRecent(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem("recent") ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+export function storeRecent(path: string): void {
+  const list = [path, ...loadRecent().filter((p) => p !== path)].slice(0, 10);
+  localStorage.setItem("recent", JSON.stringify(list));
+}

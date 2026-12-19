@@ -1,0 +1,50 @@
+import { t } from "../../i18n";
+import { useStore } from "../../store";
+import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
+import { commitEdit } from "./actions";
+
+const hex = (c: number[]) => "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+const unhex = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+
+export function FormatPanel() {
+  const { editing, notice, set } = useStore();
+  const up = (p: Partial<TextStyle>) => editing && set({ editing: { ...editing, style: { ...editing.style, ...p } }, styleTouched: true });
+  return (
+    <aside className="panel">
+      <h3>{t("format.title")}</h3>
+      {!editing ? (
+        <p className="hint">{t("format.hint")}</p>
+      ) : (
+        <>
+          <label>{t("format.font")}
+            <select value={editing.style.fontKey} onChange={(e) => up({ fontKey: e.target.value as FontKey })}>
+              <option value="sans">Liberation Sans</option>
+              <option value="serif">Liberation Serif</option>
+              <option value="mono">Liberation Mono</option>
+            </select>
+          </label>
+          <label>{t("format.size")}
+            <input type="number" min={4} max={200} step={0.5} value={editing.style.size} onChange={(e) => up({ size: +e.target.value || 12 })} />
+          </label>
+          <label>{t("format.color")}
+            <input type="color" value={hex(editing.style.color)} onChange={(e) => up({ color: unhex(e.target.value) })} />
+          </label>
+          <div className="row">
+            <button className={editing.style.bold ? "on" : ""} onClick={() => up({ bold: !editing.style.bold })}><b>K</b></button>
+            <button className={editing.style.italic ? "on" : ""} onClick={() => up({ italic: !editing.style.italic })}><i>İ</i></button>
+          </div>
+          <label>{t("format.align")}
+            <select value={editing.style.align} onChange={(e) => up({ align: e.target.value as Align })}>
+              <option value="left">Sol</option><option value="center">Orta</option><option value="right">Sağ</option>
+            </select>
+          </label>
+          <label>{t("format.lineHeight")}
+            <input type="number" min={0.8} max={3} step={0.1} value={editing.style.lineHeight} onChange={(e) => up({ lineHeight: +e.target.value || 1.2 })} />
+          </label>
+          <button className="primary" onClick={() => void commitEdit()}>Uygula (Ctrl+Enter)</button>
+        </>
+      )}
+      {notice && <p className={"notice " + notice.kind}>{notice.text}</p>}
+    </aside>
+  );
+}

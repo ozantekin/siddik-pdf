@@ -1,0 +1,22 @@
+{
+  "app": "Sıddık PDF",
+  "menu": { "file": "Dosya", "edit": "Düzen", "view": "Görünüm" },
+  "open": "Aç…", "save": "Kaydet", "saveAs": "Farklı Kaydet…", "recent": "Son açılanlar", "noRecent": "Yok",
+  "undo": "Geri Al", "redo": "Yinele", "find": "Bul…",
+  "zoomIn": "Yakınlaştır", "zoomOut": "Uzaklaştır", "fitWidth": "Genişliğe sığdır", "fitPage": "Sayfaya sığdır",
+  "nextPage": "Sonraki sayfa", "prevPage": "Önceki sayfa",
+  "mode": { "view": "Görüntüle", "editText": "Metni Düzenle", "addText": "Metin Ekle" },
+  "empty": "Bir PDF açmak için “Aç” düğmesini kullanın veya dosyayı buraya sürükleyin.",
+  "scanned": "Bu sayfa taranmış bir görüntü; metni doğrudan düzenlenemez.",
+  "overflow": "Metin kutuya sığmadı, kutu aşağı doğru büyütüldü. Alttaki içerikle çakışma olabilir.",
+  "fontChanged": "Font değiştirildi: {from} → {to}",
+  "errInvalid": "Bu dosya geçerli bir PDF değil veya bozuk.",
+  "errPassword": "Bu PDF parola ile korunuyor. Parolalı belgeler henüz desteklenmiyor.",
+  "errGeneric": "İşlem tamamlanamadı. Dosya başka bir programda açık olabilir; kapatıp tekrar deneyin.",
+  "unsaved": "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacak. Devam edilsin mi?",
+  "recover": "Bu dosyanın kurtarılmış (kaydedilmemiş) bir sürümü bulundu. Açılsın mı?",
+  "saved": "Kaydedildi.",
+  "searchPlaceholder": "Belgede ara", "noResults": "Sonuç yok",
+  "page": "Sayfa", "of": "/",
+  "format": { "title": "Biçim", "font": "Font", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Düzenlemek için bir metin bloğuna tıklayın. Uygulamak için Ctrl+Enter, iptal için Esc." }
+}

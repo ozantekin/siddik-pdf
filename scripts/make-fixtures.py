@@ -32,3 +32,12 @@ for i in range(12):
     c.drawString(320, H-100-i*14, f"Sağ sütun satır {i+1}: ÇĞİÖŞÜ Ankara")
 c.save()
 print("tamam")
+
+# 4) 300 sayfalık belge (performans)
+c = canvas.Canvas("tests/fixtures/big-300.pdf", pagesize=A4)
+for p in range(300):
+    c.setFont("LibSans", 11)
+    for i in range(45):
+        c.drawString(60, H-60-i*15, f"Sayfa {p+1} satır {i+1}: Türkçe karakterler çğıİöşü ve uzun bir cümle örneği burada yer alır.")
+    c.showPage()
+c.save()

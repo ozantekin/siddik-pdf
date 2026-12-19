@@ -1,0 +1,46 @@
+import { loadRecent, storeRecent, type FileSystem, type OpenedFile } from "./fs";
+
+// Tarayıcı modu (test/geliştirme): dosya seç → indir. Kurtarma localStorage/IndexedDB yerine bellek+localStorage.
+function pickFile(): Promise<OpenedFile | null> {
+  return new Promise((resolve) => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "application/pdf";
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      resolve(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
+    };
+    inp.click();
+  });
+}
+
+function download(name: string, data: Uint8Array): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/pdf" }));
+  a.download = name;
+  a.click();
+}
+
+const recovery = new Map<string, Uint8Array>();
+
+export const browserFs: FileSystem = {
+  openDialog: pickFile,
+  async save(path, data) {
+    download(path.split("/").pop() ?? "belge.pdf", data);
+  },
+  async saveAsDialog(suggested, data) {
+    download(suggested, data);
+    return suggested;
+  },
+  readRecent: loadRecent,
+  pushRecent: storeRecent,
+  async writeRecovery(name, data) {
+    recovery.set(name, data);
+  },
+  async readRecovery(name) {
+    return recovery.get(name) ?? null;
+  },
+  async clearRecovery(name) {
+    recovery.delete(name);
+  },
+};
