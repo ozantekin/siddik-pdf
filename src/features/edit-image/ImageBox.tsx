@@ -24,6 +24,14 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
     const ay = corner ? (corner[1] === 0 ? y1 : y0) : 0;
     ref.current = { kind, sx: e.clientX, sy: e.clientY, corner, ax, ay, dx: 0, dy: 0, s: 1 };
     setDrag(ref.current);
+    // Bırakma olayı hangi öğede biterse bitsin sürüklemeyi sonlandır (Windows/WebView2 dahil).
+    const finish = () => {
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      end();
+    };
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
   };
   const move = (e: React.PointerEvent) => {
     const d = ref.current;
@@ -39,14 +47,14 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
     ref.current = { ...d, dx, dy, s };
     setDrag(ref.current);
   };
-  const end = () => {
+  function end() {
     const d = ref.current;
     ref.current = null;
     setDrag(null);
     if (!d) return;
     if (d.kind === "move" && (Math.abs(d.dx) > 0.5 || Math.abs(d.dy) > 0.5)) void transformSelected([1, 0, 0, 1, d.dx, d.dy]);
     else if (d.kind === "resize" && Math.abs(d.s - 1) > 0.01) void transformSelected([d.s, 0, 0, d.s, d.ax! * (1 - d.s), d.ay! * (1 - d.s)]);
-  };
+  }
 
   // canlı önizleme
   let L = x0, T = y0, W = w, H = h;
