@@ -26,14 +26,16 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
     setDrag(ref.current);
     // Bırakma olayı hangi öğede biterse bitsin sürüklemeyi sonlandır (Windows/WebView2 dahil).
     const finish = () => {
+      window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       end();
     };
+    window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
   };
-  const move = (e: React.PointerEvent) => {
+  const move = (e: { clientX: number; clientY: number }) => {
     const d = ref.current;
     if (!d) return;
     const dx = (e.clientX - d.sx) / zoom;
@@ -71,13 +73,12 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
       data-testid="imgbox"
       style={{ left: L * zoom, top: T * zoom, width: W * zoom, height: H * zoom }}
       onPointerDown={(e) => start(e, "move")}
-      onPointerMove={move}
       onPointerUp={end}
       onClick={(e) => e.stopPropagation()}
     >
       {selected && corners.map(([cx, cy]) => (
         <span key={`${cx}${cy}`} className="handle" style={{ left: cx ? "100%" : 0, top: cy ? "100%" : 0, cursor: cx === cy ? "nwse-resize" : "nesw-resize" }}
-          onPointerDown={(e) => start(e, "resize", [cx, cy])} onPointerMove={move} onPointerUp={end} />
+          onPointerDown={(e) => start(e, "resize", [cx, cy])} />
       ))}
     </div>
   );
