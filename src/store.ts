@@ -1,7 +1,9 @@
 import { create } from "zustand";
-import type { SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
+import type { Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
-export type Mode = "view" | "edit-text" | "add-text";
+export type Mode = "view" | "edit-text" | "add-text" | "pages";
+
+export type Selection = { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
 
 export interface EditingState {
   page: number;
@@ -21,6 +23,7 @@ interface State {
   version: number; // her değişiklikte artar → sayfalar yeniden çizilir
   mode: Mode;
   editing: EditingState | null;
+  selection: Selection;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
   styleTouched: boolean;
@@ -42,6 +45,7 @@ export const useStore = create<State>((set) => ({
   version: 0,
   mode: "view",
   editing: null,
+  selection: null,
   notice: null,
   dirty: false,
   styleTouched: false,

@@ -46,3 +46,14 @@ export interface SearchHit {
   page: number;
   rects: Rect[];
 }
+
+export type Matrix6 = [number, number, number, number, number, number];
+
+export interface ImageObj {
+  id: string; // "sayfa:sıra"
+  index: number;
+  bbox: Rect; // sayfa uzayı (y aşağı)
+  ctm: Matrix6; // birim kareyi sayfa uzayına eşler (döndürme/yansıma dahil)
+  width: number; // piksel
+  height: number;
+}

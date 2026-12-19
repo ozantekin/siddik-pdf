@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+import fs from "node:fs";
+
+async function load(page: Page, name: string) {
+  await page.goto("/");
+  await page.waitForFunction(() => "__loadFile" in window);
+  const data = [...fs.readFileSync(`tests/fixtures/${name}`)];
+  await page.evaluate((d) => (window as never as { __loadFile: (f: unknown) => Promise<void> }).__loadFile({ name: "x.pdf", data: new Uint8Array(d) }), data);
+}
+
+test("görsel: seç, ok ile taşı, sil, geri al, ekle", async ({ page }) => {
+  await load(page, "with-image.pdf");
+  await page.getByRole("button", { name: "Metni Düzenle" }).click();
+  const box = page.getByTestId("imgbox");
+  await expect(box).toHaveCount(1);
+  await box.click();
+  await expect(page.getByText("Konum:")).toBeVisible();
+  const pos = async () => (await page.getByText("Konum:").textContent())!;
+  const before = await pos();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(pos).not.toBe(before);
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("imgbox")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByTestId("imgbox")).toHaveCount(1);
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Görüntü Ekle" }).click();
+  (await chooser).setFiles("tests/fixtures/logo.jpg");
+  await expect(page.getByTestId("imgbox")).toHaveCount(2);
+});
+
+test("sayfalar: döndür, sürükle-sırala, sil, boş sayfa, birleştir", async ({ page }) => {
+  await load(page, "with-image.pdf");
+  await page.getByRole("button", { name: "Sayfaları Düzenle" }).click();
+  const cards = page.getByTestId("pcard");
+  await expect(cards).toHaveCount(3);
+  await cards.nth(2).click();
+  await cards.nth(2).dragTo(cards.nth(0));
+  await expect(page.getByText("1 / 3 seçili")).toBeVisible();
+  await page.getByRole("button", { name: "Sağa" }).click();
+  await page.getByRole("button", { name: "Boş sayfa ekle" }).click();
+  await expect(cards).toHaveCount(4);
+  await cards.nth(0).click();
+  await page.getByRole("button", { name: "Sil" }).click();
+  await expect(cards).toHaveCount(3);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Birleştir/ }).click();
+  (await chooser).setFiles("tests/fixtures/subset-tr.pdf");
+  await expect(cards).toHaveCount(4);
+  await page.keyboard.press("Control+z");
+  await expect(cards).toHaveCount(3);
+});
+
+test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ page }) => {
+  await load(page, "with-image.pdf");
+  await page.getByRole("button", { name: "Metni Düzenle" }).click();
+  const box = page.getByTestId("imgbox");
+  await box.click();
+  const size = async () => (await page.getByText("Boyut:").textContent())!.match(/([\d.]+) × ([\d.]+)/)!.slice(1).map(Number);
+  const [w0, h0] = await size();
+  const b = (await box.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await box.boundingBox())!.x).toBeGreaterThan(b.x + 40);
+  const b2 = (await box.boundingBox())!;
+  await page.mouse.move(b2.x + b2.width, b2.y + b2.height);
+  await page.mouse.down();
+  await page.mouse.move(b2.x + b2.width + 50, b2.y + b2.height + 10, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await size())[0]).toBeGreaterThan(w0 + 20);
+  const [w1, h1] = await size();
+  expect(w1 / h1).toBeCloseTo(w0 / h0, 1);
+  await page.screenshot({ path: "tests/out/img-edit.png" });
+});

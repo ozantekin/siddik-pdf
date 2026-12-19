@@ -87,13 +87,13 @@ export function startAutosave(): void {
 
 export async function undo(): Promise<void> {
   if (await engine.undo()) {
-    set({ version: useStore.getState().version + 1, editing: null });
+    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null });
     await refreshHistory();
   }
 }
 export async function redo(): Promise<void> {
   if (await engine.redo()) {
-    set({ version: useStore.getState().version + 1, editing: null });
+    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null });
     await refreshHistory();
   }
 }

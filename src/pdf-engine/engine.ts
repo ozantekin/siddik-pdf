@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { Align, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { Align, ImageObj, Matrix6, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -248,6 +248,186 @@ export class PdfEngine {
     return hits;
   }
 
+
+  // ---------- sayfa işlemleri ----------
+  private afterPageOp(): { sizes: { width: number; height: number }[] } {
+    this._dirty = true;
+    return { sizes: this.allPageSizes() };
+  }
+
+  rotatePages(indices: number[], deg: 90 | -90 | 180): { sizes: { width: number; height: number }[] } {
+    this.beforeMutation();
+    for (const i of indices) {
+      const po = this.page(i).getObject();
+      const cur = po.get("Rotate");
+      const base = cur.isNull() ? 0 : cur.asNumber();
+      po.put("Rotate", this.d().newInteger((((base + deg) % 360) + 360) % 360));
+    }
+    return this.afterPageOp();
+  }
+
+  deletePages(indices: number[]): { sizes: { width: number; height: number }[] } {
+    if (indices.length >= this.pageCount()) throw new EngineError("INVALID", "Belgedeki tüm sayfalar silinemez.");
+    this.beforeMutation();
+    for (const i of [...new Set(indices)].sort((a, b) => b - a)) this.d().deletePage(i);
+    return this.afterPageOp();
+  }
+
+  /** Sayfaları yeni sıraya diz: order[k] = yeni k. sıradaki sayfanın eski indeksi. */
+  reorderPages(order: number[]): { sizes: { width: number; height: number }[] } {
+    const n = this.pageCount();
+    if (order.length !== n || new Set(order).size !== n) throw new EngineError("INVALID", "Geçersiz sayfa sırası.");
+    this.beforeMutation();
+    this.d().rearrangePages(order);
+    return this.afterPageOp();
+  }
+
+  insertBlankPage(at: number, width = 595, height = 842): { sizes: { width: number; height: number }[] } {
+    this.beforeMutation();
+    const doc = this.d();
+    const obj = doc.addPage([0, 0, width, height], 0, doc.newDictionary(), "");
+    doc.insertPage(at, obj);
+    return this.afterPageOp();
+  }
+
+  /** Başka bir PDF'ten (tümü veya seçilen sayfalar) `at` konumuna sayfa ekler. Birleştirme = sona ekleme. */
+  insertPagesFrom(data: Uint8Array, at: number, srcPages?: number[]): { sizes: { width: number; height: number }[] } {
+    let src: mupdf.PDFDocument;
+    try {
+      src = mupdf.Document.openDocument(data, "application/pdf") as mupdf.PDFDocument;
+    } catch {
+      throw new EngineError("INVALID", "Eklenecek dosya geçerli bir PDF değil.");
+    }
+    if (src.needsPassword()) throw new EngineError("PASSWORD", "Eklenecek PDF parola ile korunuyor.");
+    const pages = srcPages ?? Array.from({ length: src.countPages() }, (_, i) => i);
+    this.beforeMutation();
+    const doc = this.d();
+    pages.forEach((p, k) => doc.graftPage(at + k, src, p));
+    return this.afterPageOp();
+  }
+
+  /** Seçili sayfaları yeni bir PDF olarak döndürür (belge değişmez). */
+  extractPages(indices: number[]): Uint8Array {
+    const out = new mupdf.PDFDocument();
+    const doc = this.d();
+    indices.forEach((p, k) => out.graftPage(k, doc, p));
+    return out.saveToBuffer("garbage=2,compress").asUint8Array().slice();
+  }
+
+  // ---------- görseller ----------
+  private walkImages(pageIndex: number): { img: mupdf.Image; bbox: Rect; ctm: Matrix6 }[] {
+    const out: { img: mupdf.Image; bbox: Rect; ctm: Matrix6 }[] = [];
+    this.page(pageIndex).toStructuredText("preserve-images").walk({
+      onImageBlock: (bbox, transform, image) => out.push({ img: image, bbox: [...bbox] as Rect, ctm: [...transform] as Matrix6 }),
+    });
+    return out;
+  }
+
+  getImages(pageIndex: number): ImageObj[] {
+    return this.walkImages(pageIndex).map((o, index) => ({
+      id: `${pageIndex}:${index}`,
+      index,
+      bbox: o.bbox,
+      ctm: o.ctm,
+      width: o.img.getWidth(),
+      height: o.img.getHeight(),
+    }));
+  }
+
+  private removeImageRect(pageIndex: number, bbox: Rect): void {
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation("Redact");
+    a.setRect(bbox);
+    page.applyRedactions(false, mupdf.PDFPage.REDACT_IMAGE_REMOVE, mupdf.PDFPage.REDACT_LINE_ART_NONE, mupdf.PDFPage.REDACT_TEXT_NONE);
+  }
+
+  /** Görseli sayfa uzayındaki ctm ile yerleştirir (içerik akışına ekler). */
+  private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6): void {
+    const doc = this.d();
+    const page = this.page(pageIndex);
+    const ref = doc.addImage(img);
+    const m = mupdf.Matrix.concat(ctm, mupdf.Matrix.invert(page.getTransform()));
+    const name = `FSi${doc.countObjects()}`;
+    const pageObj = page.getObject();
+    let res = pageObj.get("Resources");
+    if (res.isNull()) {
+      res = doc.newDictionary();
+      pageObj.put("Resources", res);
+    }
+    let xo = res.get("XObject");
+    if (xo.isNull()) {
+      xo = doc.newDictionary();
+      res.put("XObject", xo);
+    }
+    xo.put(name, ref);
+    const stream = doc.addStream(`q ${m.map((n) => +n.toFixed(5)).join(" ")} cm /${name} Do Q`, {});
+    const contents = pageObj.get("Contents");
+    if (contents.isArray()) contents.push(stream);
+    else {
+      const arr = doc.newArray();
+      if (!contents.isNull()) arr.push(contents);
+      arr.push(stream);
+      pageObj.put("Contents", arr);
+    }
+  }
+
+  /** Yeni görsel ekler (PNG/JPG). x,y: sol üst; w: genişlik (orantılı yükseklik). */
+  addImage(pageIndex: number, data: Uint8Array, x: number, y: number, w: number): ImageObj {
+    let img: mupdf.Image;
+    try {
+      img = new mupdf.Image(data);
+    } catch {
+      throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
+    }
+    this.beforeMutation();
+    const h = (w * img.getHeight()) / img.getWidth();
+    this.placeImage(pageIndex, img, [w, 0, 0, -h, x, y + h]);
+    const all = this.getImages(pageIndex);
+    return all[all.length - 1];
+  }
+
+  /** Mevcut görsele afin dönüşüm uygular (taşı/boyutlandır/döndür): sayfa uzayında `m` ile. */
+  transformImage(pageIndex: number, index: number, m: Matrix6): ImageObj | null {
+    const found = this.walkImages(pageIndex)[index];
+    if (!found) return null;
+    this.beforeMutation();
+    this.removeImageRect(pageIndex, found.bbox);
+    this.placeImage(pageIndex, found.img, mupdf.Matrix.concat(found.ctm, m) as Matrix6);
+    const all = this.getImages(pageIndex);
+    return all[all.length - 1] ?? null;
+  }
+
+  deleteImage(pageIndex: number, index: number): boolean {
+    const found = this.walkImages(pageIndex)[index];
+    if (!found) return false;
+    this.beforeMutation();
+    this.removeImageRect(pageIndex, found.bbox);
+    return true;
+  }
+
+  /** Görseli yenisiyle değiştirir: eski kutuya orantılı sığdırır, dönüşü kaldırır. */
+  replaceImage(pageIndex: number, index: number, data: Uint8Array): ImageObj | null {
+    const found = this.walkImages(pageIndex)[index];
+    if (!found) return null;
+    let img: mupdf.Image;
+    try {
+      img = new mupdf.Image(data);
+    } catch {
+      throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
+    }
+    this.beforeMutation();
+    this.removeImageRect(pageIndex, found.bbox);
+    const [x0, y0, x1, y1] = found.bbox;
+    const bw = x1 - x0;
+    const bh = y1 - y0;
+    const s = Math.min(bw / img.getWidth(), bh / img.getHeight());
+    const w = img.getWidth() * s;
+    const h = img.getHeight() * s;
+    this.placeImage(pageIndex, img, [w, 0, 0, -h, x0 + (bw - w) / 2, y0 + (bh - h) / 2 + h]);
+    const all = this.getImages(pageIndex);
+    return all[all.length - 1];
+  }
+
   // ---------- metin yazma ----------
   private async getFont(key: TextStyle["fontKey"], bold: boolean, italic: boolean) {
     const file = fontFileName(key, bold, italic);
@@ -393,7 +573,7 @@ export class PdfEngine {
   }
 
   /** Bir bloğun metnini değiştirir: eski metni siler (görsel/çizgi kalır), yenisini yazar. */
-  async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle): Promise<EditResult> {
+  async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, offset?: { dx: number; dy: number }): Promise<EditResult> {
     this.beforeMutation();
     try {
       let orig: mupdf.Font | null = null;
@@ -406,7 +586,7 @@ export class PdfEngine {
         const [x0, , x1] = this.page(pageIndex).getBounds();
         width = Math.max(width, x1 - x0 - 36 - first.x);
       }
-      const res = await this.writeText(pageIndex, first.x, first.y, width, newText, style, orig);
+      const res = await this.writeText(pageIndex, first.x + (offset?.dx ?? 0), first.y + (offset?.dy ?? 0), width, newText, style, orig);
       res.fontFallback = !!style.originalFont && !orig;
       res.overflow = res.bottom > block.bbox[3] + 1;
       return res;

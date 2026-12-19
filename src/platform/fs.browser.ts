@@ -1,11 +1,11 @@
 import { loadRecent, storeRecent, type FileSystem, type OpenedFile } from "./fs";
 
 // Tarayıcı modu (test/geliştirme): dosya seç → indir. Kurtarma localStorage/IndexedDB yerine bellek+localStorage.
-function pickFile(): Promise<OpenedFile | null> {
+function pickFile(accept = "application/pdf"): Promise<OpenedFile | null> {
   return new Promise((resolve) => {
     const inp = document.createElement("input");
     inp.type = "file";
-    inp.accept = "application/pdf";
+    inp.accept = accept;
     inp.onchange = async () => {
       const f = inp.files?.[0];
       resolve(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
@@ -24,7 +24,8 @@ function download(name: string, data: Uint8Array): void {
 const recovery = new Map<string, Uint8Array>();
 
 export const browserFs: FileSystem = {
-  openDialog: pickFile,
+  openDialog: () => pickFile(),
+  openImageDialog: () => pickFile("image/png,image/jpeg"),
   async save(path, data) {
     download(path.split("/").pop() ?? "belge.pdf", data);
   },

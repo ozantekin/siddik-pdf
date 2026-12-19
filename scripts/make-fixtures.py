@@ -41,3 +41,17 @@ for p in range(300):
         c.drawString(60, H-60-i*15, f"Sayfa {p+1} satır {i+1}: Türkçe karakterler çğıİöşü ve uzun bir cümle örneği burada yer alır.")
     c.showPage()
 c.save()
+
+# 5) Görselli belge + eklenecek PNG/JPG
+from PIL import Image
+import colorsys
+im = Image.new("RGB", (200, 100))
+for x in range(200):
+    for y in range(100):
+        im.putpixel((x, y), (x + 20, y * 2, 150))
+im.save("tests/fixtures/logo.png"); im.save("tests/fixtures/logo.jpg", quality=90)
+c = canvas.Canvas("tests/fixtures/with-image.pdf", pagesize=A4)
+c.setFont("LibSans", 12); c.drawString(72, H-80, "Görselli belge: şğıİöüç")
+c.drawImage("tests/fixtures/logo.png", 100, H-300, width=200, height=100)
+c.showPage(); c.setFont("LibSans", 12); c.drawString(72, H-80, "İkinci sayfa"); c.showPage()
+c.setFont("LibSans", 12); c.drawString(72, H-80, "Üçüncü sayfa"); c.save()

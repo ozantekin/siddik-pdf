@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, FolderOpen, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { FilePlus2, FolderOpen, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
-import { useStore } from "./store";
+import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
 import { Thumbs } from "./features/viewer/Thumbs";
+import { PagesGrid } from "./features/pages/PagesGrid";
+import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
 import { cancelEdit, commitEdit } from "./features/edit-text/actions";
 import { confirmDiscard, loadFile, openDialog, openLaunchFile, openRecent, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
@@ -52,6 +54,15 @@ export default function App() {
     startAutosave();
     void openLaunchFile();
     const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
+      const st = useStore.getState();
+      if (!typing && st.selection && !st.editing && st.mode === "edit-text") {
+        const step = e.shiftKey ? 10 : 1;
+        const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void deleteSelected(); return; }
+        if (arrows[e.key]) { e.preventDefault(); const [dx, dy] = arrows[e.key]; void (st.selection.kind === "image" ? nudgeSelected(dx, dy) : nudgeText(dx, dy)); return; }
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
@@ -71,16 +82,16 @@ export default function App() {
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onUnload); };
   }, [set]);
 
-  const setMode = async (mode: "view" | "edit-text" | "add-text") => {
+  const setMode = async (mode: Mode) => {
     await commitEdit();
-    set({ mode, notice: null });
+    set({ mode, notice: null, selection: null });
     if (mode !== "view") {
       const info = await (await import("./engine-instance")).engine.pageInfo(useStore.getState().currentPage);
       if (!info.hasText && mode === "edit-text") set({ notice: { kind: "warn", text: t("scanned") } });
     }
   };
   const goto = (p: number) => set({ scrollTo: { page: Math.max(0, Math.min(s.sizes.length - 1, p)), n: Date.now() } });
-  const ModeBtn = ({ m, icon, label }: { m: "view" | "edit-text" | "add-text"; icon: React.ReactNode; label: string }) => (
+  const ModeBtn = ({ m, icon, label }: { m: Mode; icon: React.ReactNode; label: string }) => (
     <button className={s.mode === m ? "on" : ""} onClick={() => void setMode(m)} disabled={!s.fileName}>{icon}{label}</button>
   );
 
@@ -112,6 +123,8 @@ export default function App() {
           <ModeBtn m="view" icon={<Eye size={16} />} label={t("mode.view")} />
           <ModeBtn m="edit-text" icon={<TextCursorInput size={16} />} label={t("mode.editText")} />
           <ModeBtn m="add-text" icon={<Type size={16} />} label={t("mode.addText")} />
+          <button onClick={() => void addImageFromDialog()} disabled={!s.fileName}><ImageIcon size={16} />{t("mode.addImage")}</button>
+          <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />
           <span className="sep" />
           <button onClick={() => zoomBy(1 / 1.2)} title={t("zoomOut")}><ZoomOut size={16} /></button>
           <span className="zoom">{Math.round(s.zoom * 100)}%</span>
@@ -125,8 +138,8 @@ export default function App() {
         {s.searchOpen && <SearchBar />}
       </header>
       <div className="body">
-        {s.fileName ? <Thumbs /> : null}
-        {s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p></div>}
+        {s.fileName && s.mode !== "pages" ? <Thumbs /> : null}
+        {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p></div>}
         <FormatPanel />
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { engine } from "../../engine-instance";
 import { useStore } from "../../store";
-import type { TextBlock } from "../../pdf-engine/text-model";
+import type { ImageObj, TextBlock } from "../../pdf-engine/text-model";
+import { ImageBox } from "../edit-image/ImageBox";
 import { TextEditor } from "../edit-text/TextEditor";
 import { startEdit } from "../edit-text/actions";
 
@@ -9,11 +10,12 @@ const GAP = 12;
 export const PAGE_GAP = GAP;
 
 export function PageView({ index, width, height }: { index: number; width: number; height: number }) {
-  const { zoom, version, mode, editing, hits, hitIndex } = useStore();
+  const { zoom, version, mode, editing, hits, hitIndex, selection, set } = useStore();
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [url, setUrl] = useState<string>();
   const [blocks, setBlocks] = useState<TextBlock[]>([]);
+  const [images, setImages] = useState<ImageObj[]>([]);
 
   useEffect(() => {
     const el = ref.current!;
@@ -43,9 +45,14 @@ export function PageView({ index, width, height }: { index: number; width: numbe
   }, [visible, zoom, version, index]);
 
   useEffect(() => {
-    if (!visible || mode !== "edit-text") return setBlocks([]);
+    if (!visible || mode !== "edit-text") {
+      setBlocks([]);
+      setImages([]);
+      return;
+    }
     let dead = false;
     void engine.getTextBlocks(index).then((b) => !dead && setBlocks(b));
+    void engine.getImages(index).then((im) => !dead && setImages(im));
     return () => {
       dead = true;
     };
@@ -61,6 +68,7 @@ export function PageView({ index, width, height }: { index: number; width: numbe
       className="page"
       style={{ width: width * zoom, height: height * zoom, marginBottom: GAP, cursor: mode === "add-text" ? "text" : "default" }}
       onClick={(e) => {
+        if (mode === "edit-text") set({ selection: null });
         if (mode !== "add-text") return;
         const r = ref.current!.getBoundingClientRect();
         void startEdit(index, null, { x: (e.clientX - r.left) / zoom, y: (e.clientY - r.top) / zoom });
@@ -73,19 +81,26 @@ export function PageView({ index, width, height }: { index: number; width: numbe
       {mode === "edit-text" &&
         blocks.map((b) => {
           if (editing?.block?.id === b.id) return null;
+          const isSel = selection?.kind === "text" && selection.block.id === b.id;
           return (
             <div
               key={b.id}
-              className="block"
-              title="Düzenlemek için tıklayın"
+              className={"block" + (isSel ? " sel" : "")}
+              title="Seçmek için tıklayın, düzenlemek için çift tıklayın"
               style={{ left: b.bbox[0] * zoom - 2, top: b.bbox[1] * zoom - 2, width: (b.bbox[2] - b.bbox[0]) * zoom + 4, height: (b.bbox[3] - b.bbox[1]) * zoom + 4 }}
               onClick={(e) => {
                 e.stopPropagation();
+                set({ selection: { kind: "text", page: index, block: b } });
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                set({ selection: null });
                 void startEdit(index, b);
               }}
             />
           );
         })}
+      {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} />)}
       {editing?.page === index && <TextEditor />}
     </div>
   );

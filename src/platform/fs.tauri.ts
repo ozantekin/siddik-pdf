@@ -17,6 +17,12 @@ export const tauriFs: FileSystem = {
     return { name: baseName(p), path: p, data: await readFile(p) };
   },
 
+  async openImageDialog() {
+    const p = await open({ multiple: false, filters: [{ name: "Görsel", extensions: ["png", "jpg", "jpeg"] }] });
+    if (!p || Array.isArray(p)) return null;
+    return { name: baseName(p), path: p, data: await readFile(p) };
+  },
+
   /** Atomik kayıt: geçici dosyaya yaz → yerine taşı. İlk kayıtta yedek AppData/backups içine alınır. */
   async save(path, data, { backup }) {
     if (backup && (await exists(path))) {

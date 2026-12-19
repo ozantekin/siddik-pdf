@@ -28,5 +28,22 @@ describe.skipIf(!files.length)("gerçek PDF'ler", () => {
       for (const o of orig) if (o.trim().length > 5) expect(txt).not.toContain(o);
       expect(res.overflow).toBe(false);
     });
+
+    it(`${f}: görseller taşınabilir/silinebilir (varsa) ve sayfa işlemleri çalışır`, () => {
+      const e = new PdfEngine(loader);
+      e.open(new Uint8Array(fs.readFileSync(`${dir}/${f}`)));
+      const imgs = e.getImages(0);
+      if (imgs.length) {
+        const before = e.pageText(0);
+        const m = e.transformImage(0, 0, [1, 0, 0, 1, 10, 10])!;
+        expect(m.bbox[0]).toBeCloseTo(imgs[0].bbox[0] + 10, 0);
+        expect(e.pageText(0)).toBe(before);
+        e.deleteImage(0, e.getImages(0).length - 1);
+      }
+      e.rotatePages([0], 90);
+      e.insertBlankPage(1);
+      e.insertPagesFrom(e.save(), e.pageCount());
+      expect(e.pageCount()).toBe(4);
+    });
   }
 });

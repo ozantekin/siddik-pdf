@@ -10,7 +10,7 @@ test("aç → düzenle → geri al → yinele → kaydet → yeniden aç", async
   const data = [...fs.readFileSync("tests/fixtures/subset-tr.pdf")];
   await page.evaluate((d) => (window as never as { __loadFile: (f: unknown) => Promise<void> }).__loadFile({ name: "subset-tr.pdf", data: new Uint8Array(d) }), data);
   await page.getByRole("button", { name: "Metni Düzenle" }).click();
-  await page.locator(".block").nth(1).click();
+  await page.locator(".block").nth(1).dblclick();
   const ed = page.locator("textarea.editor");
   await ed.fill("Düzenlendi: çğıİöşü ÇĞIİÖŞÜ");
   await ed.press("Control+Enter");
