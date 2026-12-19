@@ -53,10 +53,13 @@ test("sayfalar: döndür, sürükle-sırala, sil, boş sayfa, birleştir", async
 });
 
 test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ page }) => {
+  page.on("console", (m) => console.log("PAGE:", m.type(), m.text()));
+  page.on("pageerror", (e) => console.log("PAGEERROR:", e.message));
   await load(page, "with-image.pdf");
   await page.getByRole("button", { name: "Metni Düzenle" }).click();
   const box = page.getByTestId("imgbox");
   await box.click();
+  await page.screenshot({ path: "test-results/dbg-0-initial.png" });
   const size = async () => (await page.getByText("Boyut:").textContent())!.match(/([\d.]+) × ([\d.]+)/)!.slice(1).map(Number);
   const [w0, h0] = await size();
   const pos0 = (await page.getByText("Konum:").textContent())!;
@@ -69,6 +72,8 @@ test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ 
   await expect.poll(async () => (await box.boundingBox())!.x).toBeGreaterThan(b.x + 40);
   await expect(page.locator(".handle")).toHaveCount(4);
   await page.waitForTimeout(300);
+  await page.screenshot({ path: "test-results/dbg-1-moved.png" });
+  console.log("BOX2", JSON.stringify(await box.boundingBox()), JSON.stringify(await page.locator(".handle").nth(3).boundingBox()));
   const b2 = (await box.boundingBox())!;
   await page.mouse.move(b2.x + b2.width, b2.y + b2.height);
   await page.mouse.down();
