@@ -1,0 +1,34 @@
+# Faz 0 test PDF'leri üretir (reportlab, BSD). Çalıştır: python scripts/make-fixtures.py
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+import os
+F = "src/pdf-engine/fonts/"
+pdfmetrics.registerFont(TTFont("LibSerif", F + "LiberationSerif-Regular.ttf"))
+pdfmetrics.registerFont(TTFont("LibSans", F + "LiberationSans-Regular.ttf"))
+W, H = A4
+P1 = "Sayın Müdürlüğe, çalışanların şirket içi iş güvenliği eğitimi ığdır İstanbul"
+P2 = "Ödeme günü ğüşiöç ĞÜŞİÖÇ IıİiÇ planlandığı gibi cuma günü yapılacaktır."
+
+# 1) Subset gömülü fontlu (Word çıktısına benzer, TrueType subset)
+c = canvas.Canvas("tests/fixtures/subset-tr.pdf", pagesize=A4)
+c.setFont("LibSerif", 14); c.drawString(72, H-100, "Resmi Yazı Başlığı")
+c.setFont("LibSerif", 11); c.drawString(72, H-130, P1); c.drawString(72, H-146, P2)
+c.setStrokeColorRGB(.2,.2,.8); c.line(72, H-160, 500, H-160)
+c.save()
+
+# 2) Standart-14 (gömülü font yok). Not: Helvetica WinAnsi Türkçe ğ,ş,ı,İ içermez; bilinçli.
+c = canvas.Canvas("tests/fixtures/standard14.pdf", pagesize=A4)
+c.setFont("Helvetica", 12); c.drawString(72, H-100, "Standard fourteen Helvetica line to edit")
+c.setFont("Times-Roman", 12); c.drawString(72, H-130, "Times Roman second line for the test")
+c.save()
+
+# 3) Çok sütunlu
+c = canvas.Canvas("tests/fixtures/two-columns.pdf", pagesize=A4)
+c.setFont("LibSans", 10)
+for i in range(12):
+    c.drawString(60, H-100-i*14, f"Sol sütun satır {i+1}: şğıöüç İstanbul")
+    c.drawString(320, H-100-i*14, f"Sağ sütun satır {i+1}: ÇĞİÖŞÜ Ankara")
+c.save()
+print("tamam")
