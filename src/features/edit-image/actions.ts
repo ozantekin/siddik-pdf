@@ -40,7 +40,6 @@ export async function transformSelected(m: Matrix6): Promise<void> {
   if (sel?.kind !== "image") return;
   try {
     const o = await engine.transformImage(sel.page, sel.index, m);
-    if (import.meta.env.DEV) console.log("TRANSFORM", JSON.stringify(m), JSON.stringify(o?.ctm), JSON.stringify(o?.bbox));
     bump();
     select(sel.page, o);
     await refreshHistory();

@@ -96,8 +96,13 @@ export class PdfEngine {
     return pix.asPNG().slice();
   }
 
+  /**
+   * Çıktıyı üretir. `garbage` seçeneği belgeyi yerinde yeniden numaralar ve kullanılmayan nesneleri atar;
+   * canlı belgeyi bozmamak için bir kopya üzerinde çalışılır (silinen görsel/metin nesneleri dosyada kalmaz).
+   */
   save(): Uint8Array {
-    return this.d().saveToBuffer("garbage=2,compress").asUint8Array().slice();
+    const copy = mupdf.Document.openDocument(this.snapshot(), "application/pdf") as mupdf.PDFDocument;
+    return copy.saveToBuffer("garbage=2,compress").asUint8Array().slice();
   }
 
   // ---------- geri al / yinele ----------
@@ -341,12 +346,15 @@ export class PdfEngine {
     page.applyRedactions(false, mupdf.PDFPage.REDACT_IMAGE_REMOVE, mupdf.PDFPage.REDACT_LINE_ART_NONE, mupdf.PDFPage.REDACT_TEXT_NONE);
   }
 
-  /** Görseli sayfa uzayındaki ctm ile yerleştirir (içerik akışına ekler). */
+  /**
+   * Görseli yerleştirir. `ctm`, MuPDF stext'in görsel dönüşümü gibidir: görsel uzayı SOL ÜSTTEN başlar
+   * (dik duran görsel = [w,0,0,+h,x,yÜst]). PDF'in alt-sol birim karesine çevrilir.
+   */
   private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6): void {
     const doc = this.d();
     const page = this.page(pageIndex);
     const ref = doc.addImage(img);
-    const m = mupdf.Matrix.concat(ctm, mupdf.Matrix.invert(page.getTransform()));
+    const m = mupdf.Matrix.concat(mupdf.Matrix.concat([1, 0, 0, -1, 0, 1], ctm), mupdf.Matrix.invert(page.getTransform()));
     const name = `FSi${doc.countObjects()}`;
     const pageObj = page.getObject();
     let res = pageObj.get("Resources");
@@ -381,7 +389,7 @@ export class PdfEngine {
     }
     this.beforeMutation();
     const h = (w * img.getHeight()) / img.getWidth();
-    this.placeImage(pageIndex, img, [w, 0, 0, -h, x, y + h]);
+    this.placeImage(pageIndex, img, [w, 0, 0, h, x, y]);
     const all = this.getImages(pageIndex);
     return all[all.length - 1];
   }
@@ -423,7 +431,7 @@ export class PdfEngine {
     const s = Math.min(bw / img.getWidth(), bh / img.getHeight());
     const w = img.getWidth() * s;
     const h = img.getHeight() * s;
-    this.placeImage(pageIndex, img, [w, 0, 0, -h, x0 + (bw - w) / 2, y0 + (bh - h) / 2 + h]);
+    this.placeImage(pageIndex, img, [w, 0, 0, h, x0 + (bw - w) / 2, y0 + (bh - h) / 2]);
     const all = this.getImages(pageIndex);
     return all[all.length - 1];
   }

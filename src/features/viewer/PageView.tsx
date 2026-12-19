@@ -52,10 +52,7 @@ export function PageView({ index, width, height }: { index: number; width: numbe
     }
     let dead = false;
     void engine.getTextBlocks(index).then((b) => !dead && setBlocks(b));
-    void engine.getImages(index).then((im) => {
-      if (import.meta.env.DEV) console.log("IMAGES", index, JSON.stringify(im.map((i) => [i.ctm, i.bbox])));
-      if (!dead) setImages(im);
-    });
+    void engine.getImages(index).then((im) => !dead && setImages(im));
     return () => {
       dead = true;
     };

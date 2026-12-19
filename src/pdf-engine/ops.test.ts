@@ -63,6 +63,14 @@ describe("görseller", () => {
     expect(re.getImages(0).length).toBe(2);
     expect(re.renderPage(0, 1).length).toBeGreaterThan(1000);
   });
+  it("silinen görselin verisi kaydedilen dosyada kalmaz; kaydetmek canlı belgeyi bozmaz", () => {
+    const e = open();
+    const full = e.save().length;
+    e.deleteImage(0, 0);
+    expect(e.save().length).toBeLessThan(full - 200);
+    e.transformImage(0, 0, [1, 0, 0, 1, 0, 0]); // görsel yok: null döner, hata vermez
+    expect(e.getTextBlocks(0).length).toBeGreaterThan(0);
+  });
   it("geçersiz görseli Türkçe hatayla reddeder", () => {
     expect(() => open().addImage(0, new Uint8Array([1, 2, 3]), 0, 0, 50)).toThrow(/okunamadı/);
   });
