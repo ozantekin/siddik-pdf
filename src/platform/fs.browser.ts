@@ -32,6 +32,12 @@ export const browserFs: FileSystem = {
     download(suggested, data);
     return suggested;
   },
+  async openPath() {
+    throw new Error("Tarayıcı modunda yol ile açma yok");
+  },
+  async launchFile() {
+    return null;
+  },
   readRecent: loadRecent,
   pushRecent: storeRecent,
   async writeRecovery(name, data) {

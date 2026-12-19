@@ -109,3 +109,22 @@ export function stepHit(d: number): void {
   const i = (hitIndex + d + hits.length) % hits.length;
   set({ hitIndex: i, scrollTo: { page: hits[i].page, y: hits[i].rects[0][1], n: Date.now() } });
 }
+
+export async function openRecent(path: string): Promise<void> {
+  try {
+    await loadFile(await (await getFs()).openPath(path));
+  } catch (e) {
+    err(e);
+  }
+}
+
+/** "Birlikte aç" / dosya ilişkilendirmesi: uygulama bir .pdf argümanıyla başlatıldıysa onu açar. */
+export async function openLaunchFile(): Promise<void> {
+  try {
+    const fs = await getFs();
+    const p = await fs.launchFile();
+    if (p) await loadFile(await fs.openPath(p));
+  } catch (e) {
+    err(e);
+  }
+}

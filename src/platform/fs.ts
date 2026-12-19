@@ -8,6 +8,8 @@ export interface FileSystem {
   openDialog(): Promise<OpenedFile | null>;
   save(path: string, data: Uint8Array, opts: { backup: boolean }): Promise<void>;
   saveAsDialog(suggested: string, data: Uint8Array): Promise<string | null>;
+  openPath(path: string): Promise<OpenedFile>;
+  launchFile(): Promise<string | null>;
   readRecent(): string[];
   pushRecent(path: string): void;
   writeRecovery(name: string, data: Uint8Array): Promise<void>;

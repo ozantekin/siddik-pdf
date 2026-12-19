@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, copyFile, exists, mkdir, readFile, remove, rename, writeFile } from "@tauri-apps/plugin-fs";
 import { loadRecent, storeRecent, type FileSystem } from "./fs";
@@ -35,6 +36,12 @@ export const tauriFs: FileSystem = {
     return p;
   },
 
+  async openPath(path) {
+    return { name: baseName(path), path, data: await readFile(path) };
+  },
+  async launchFile() {
+    return await invoke<string | null>("launch_file");
+  },
   readRecent: loadRecent,
   pushRecent: storeRecent,
 

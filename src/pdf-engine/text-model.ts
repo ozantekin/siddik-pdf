@@ -29,6 +29,9 @@ export interface TextStyle {
   italic: boolean;
   align: Align;
   lineHeight: number; // çarpan
+  underline?: boolean;
+  /** Orijinal (tam gömülü) font mümkünse kullanılır; değer: orijinal font adı. */
+  originalFont?: string;
 }
 
 export type FontKey = "sans" | "serif" | "mono";

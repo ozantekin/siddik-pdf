@@ -16,6 +16,7 @@ export class EngineError extends Error {
 }
 
 export interface EditResult {
+  fontFallback?: boolean; // orijinal font istenmişti ama glif eksik
   overflow: boolean; // metin kutudan taştı, kutu aşağı büyüdü
   bottom: number;
 }
@@ -265,32 +266,60 @@ export class PdfEngine {
     return entry;
   }
 
+  /** Sayfadaki orijinal fontu (tam gömülü, subset değil) bulur; tüm karakterleri içeriyorsa döndürür. */
+  /**
+   * Orijinal fontu yalnızca güvenle kullanılabiliyorsa döndürür. Font programı subset olabilir (ad
+   * öneki olmasa bile), bu yüzden yeni metindeki her karakter bu fontla bu sayfada zaten yazılmış olmalı.
+   */
+  private findOriginalFont(pageIndex: number, name: string, text: string): mupdf.Font | null {
+    let found: mupdf.Font | null = null;
+    const used = new Set<string>();
+    this.page(pageIndex).toStructuredText("preserve-spans").walk({
+      onChar: (c, _o, font) => {
+        if (font.getName() !== name) return;
+        if (!found) found = font;
+        used.add(c);
+      },
+    });
+    const f = found as mupdf.Font | null;
+    if (!f) return null;
+    for (const ch of text) if (/\S/.test(ch) && !used.has(ch)) return null;
+    return f;
+  }
+
   private measure(font: mupdf.Font, text: string, size: number): number {
     let w = 0;
     for (const ch of text) w += font.advanceGlyph(font.encodeCharacter(ch.codePointAt(0)!)) * size;
     return w;
   }
 
-  private wrap(font: mupdf.Font, text: string, size: number, maxW: number): string[] {
-    const lines: string[] = [];
+  private wrap(font: mupdf.Font, text: string, size: number, maxW: number): { text: string; last: boolean }[] {
+    const out: { text: string; last: boolean }[] = [];
     for (const para of text.split("\n")) {
+      const start = out.length;
       let cur = "";
       for (const word of para.split(/( )/)) {
         const t = cur + word;
         if (cur && this.measure(font, t.trimEnd(), size) > maxW) {
-          lines.push(cur.trimEnd());
+          out.push({ text: cur.trimEnd(), last: false });
           cur = word.trimStart();
         } else cur = t;
       }
-      lines.push(cur.trimEnd());
+      out.push({ text: cur.trimEnd(), last: true });
+      void start;
     }
-    return lines;
+    return out;
   }
 
-  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle): Promise<EditResult> {
+  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle, orig?: mupdf.Font | null): Promise<EditResult> {
     const doc = this.d();
     const page = this.page(pageIndex);
-    const { font, ref } = await this.getFont(st.fontKey, st.bold, st.italic);
+    let font: mupdf.Font;
+    let ref: mupdf.PDFObject;
+    if (orig) {
+      font = orig;
+      ref = doc.addFont(orig);
+    } else ({ font, ref } = await this.getFont(st.fontKey, st.bold, st.italic));
     const lines = this.wrap(font, text, st.size, width);
     const step = st.size * st.lineHeight;
     const inv = mupdf.Matrix.invert(page.getTransform());
@@ -311,13 +340,34 @@ export class PdfEngine {
 
     const [r, g, b] = st.color;
     let ops = `q ${r} ${g} ${b} rg\n`;
-    lines.forEach((ln, i) => {
+    const hexOf = (str: string) => [...str].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
+    const tm = (px: number, py: number) => mupdf.Matrix.concat([1, 0, 0, -1, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
+    lines.forEach((l, i) => {
+      const ln = l.text;
       if (!ln) return;
+      const py = baseline + i * step;
       const w = this.measure(font, ln, st.size);
-      const dx = (st.align === "center" ? (width - w) / 2 : st.align === "right" ? width - w : 0);
-      const m = mupdf.Matrix.concat([1, 0, 0, -1, x + dx, baseline + i * step], inv);
-      const hex = [...ln].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
-      ops += `BT /${fname} ${st.size} Tf ${m.map((n) => +n.toFixed(4)).join(" ")} Tm <${hex}> Tj ET\n`;
+      const justify = st.align === "justify" && !l.last && ln.includes(" ");
+      const dx = st.align === "center" ? (width - w) / 2 : st.align === "right" ? width - w : 0;
+      if (justify) {
+        const words = ln.split(" ");
+        const gap = (width - words.reduce((n, wd) => n + this.measure(font, wd, st.size), 0)) / (words.length - 1);
+        let cx = x;
+        for (const wd of words) {
+          if (wd) ops += `BT /${fname} ${st.size} Tf ${tm(cx, py)} Tm <${hexOf(wd)}> Tj ET\n`;
+          cx += this.measure(font, wd, st.size) + gap;
+        }
+      } else {
+        ops += `BT /${fname} ${st.size} Tf ${tm(x + dx, py)} Tm <${hexOf(ln)}> Tj ET\n`;
+      }
+      if (st.underline) {
+        const uy = py + st.size * 0.12;
+        const ux0 = justify ? x : x + dx;
+        const ux1 = justify ? x + width : x + dx + w;
+        const [ax, ay] = mupdf.Matrix.concat([1, 0, 0, 1, ux0, uy], inv).slice(4);
+        const [bx, by] = mupdf.Matrix.concat([1, 0, 0, 1, ux1, uy], inv).slice(4);
+        ops += `${r} ${g} ${b} RG ${(st.size / 18).toFixed(2)} w ${ax.toFixed(3)} ${ay.toFixed(3)} m ${bx.toFixed(3)} ${by.toFixed(3)} l S\n`;
+      }
     });
     ops += "Q";
     const stream = doc.addStream(ops, {});
@@ -346,10 +396,18 @@ export class PdfEngine {
   async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle): Promise<EditResult> {
     this.beforeMutation();
     try {
+      let orig: mupdf.Font | null = null;
+      if (style.originalFont) orig = this.findOriginalFont(pageIndex, style.originalFont, newText);
       this.removeText(pageIndex, block.lines.map((l) => l.bbox));
       const first = block.lines[0];
-      const width = block.bbox[2] - block.bbox[0];
-      const res = await this.writeText(pageIndex, first.x, first.y, width, newText, style);
+      let width = block.bbox[2] - block.bbox[0];
+      if (block.lines.length === 1) {
+        // Tek satırlık blok: sayfa sağ kenar boşluğuna kadar genişleyebilir (gereksiz kaydırmayı önler).
+        const [x0, , x1] = this.page(pageIndex).getBounds();
+        width = Math.max(width, x1 - x0 - 36 - first.x);
+      }
+      const res = await this.writeText(pageIndex, first.x, first.y, width, newText, style, orig);
+      res.fontFallback = !!style.originalFont && !orig;
       res.overflow = res.bottom > block.bbox[3] + 1;
       return res;
     } catch (e) {
@@ -373,6 +431,6 @@ export class PdfEngine {
   /** Orijinal satırdan varsayılan stil çıkarır. */
   styleOf(line: TextLine): TextStyle & { substituted: boolean } {
     const m = matchFont(line.fontName, line.bold, line.italic);
-    return { fontKey: m.key, size: line.size, color: line.color, bold: m.bold, italic: m.italic, align: "left" as Align, lineHeight: 1.2, substituted: m.substituted };
+    return { originalFont: line.fontName, fontKey: m.key, size: line.size, color: line.color, bold: m.bold, italic: m.italic, align: "left" as Align, lineHeight: 1.2, substituted: m.substituted };
   }
 }

@@ -6,7 +6,8 @@ import { Viewer } from "./features/viewer/Viewer";
 import { Thumbs } from "./features/viewer/Thumbs";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
 import { cancelEdit, commitEdit } from "./features/edit-text/actions";
-import { confirmDiscard, loadFile, openDialog, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
+import { confirmDiscard, loadFile, openDialog, openLaunchFile, openRecent, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
+import { loadRecent } from "./platform/fs";
 import "./app.css";
 
 const isMac = navigator.platform.toLowerCase().includes("mac");
@@ -21,6 +22,11 @@ function fit(kind: "width" | "page") {
   set({ zoom: kind === "width" ? w : Math.min(w, (el.clientHeight - 24) / s.height) });
 }
 const zoomBy = (f: number) => useStore.getState().set({ zoom: Math.min(5, Math.max(0.2, useStore.getState().zoom * f)) });
+
+const recentItems = (): [string, string, () => void][] => {
+  const list = loadRecent();
+  return list.length ? list.map((p) => [p.split(/[\\/]/).pop() ?? p, "", () => void openRecent(p)]) : [[t("noRecent"), "", () => {}]];
+};
 
 function Menu({ label, items }: { label: string; items: ([string, string, () => void] | "-")[] }) {
   const [open, setOpen] = useState(false);
@@ -44,6 +50,7 @@ export default function App() {
 
   useEffect(() => {
     startAutosave();
+    void openLaunchFile();
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
@@ -90,7 +97,7 @@ export default function App() {
       <header>
         <div className="menubar">
           <strong>{t("app")}</strong>
-          <Menu label={t("menu.file")} items={[[t("open"), MOD + "O", () => void openDialog()], [t("save"), MOD + "S", () => void saveFile()], [t("saveAs"), "⇧" + MOD + "S", () => void saveFile(true)]]} />
+          <Menu label={t("menu.file")} items={[[t("open"), MOD + "O", () => void openDialog()], [t("save"), MOD + "S", () => void saveFile()], [t("saveAs"), "⇧" + MOD + "S", () => void saveFile(true)], "-", ...recentItems()]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), MOD + "Z", () => void undo()], [t("redo"), MOD + "Y", () => void redo()], "-", [t("find"), MOD + "F", () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), MOD + "+", () => zoomBy(1.2)], [t("zoomOut"), MOD + "-", () => zoomBy(1 / 1.2)], [t("fitWidth"), MOD + "0", () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>

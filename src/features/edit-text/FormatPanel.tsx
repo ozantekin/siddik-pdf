@@ -8,7 +8,12 @@ const unhex = (h: string): [number, number, number] => [1, 3, 5].map((i) => pars
 
 export function FormatPanel() {
   const { editing, notice, set } = useStore();
-  const up = (p: Partial<TextStyle>) => editing && set({ editing: { ...editing, style: { ...editing.style, ...p } }, styleTouched: true });
+  const up = (p: Partial<TextStyle>) => {
+    if (!editing) return;
+    // Font/kalın/italik elle değişirse orijinal font artık kullanılmaz.
+    const fontChange = "fontKey" in p || "bold" in p || "italic" in p;
+    set({ editing: { ...editing, style: { ...editing.style, ...p, originalFont: fontChange ? undefined : editing.style.originalFont } }, styleTouched: true });
+  };
   return (
     <aside className="panel">
       <h3>{t("format.title")}</h3>
@@ -32,10 +37,11 @@ export function FormatPanel() {
           <div className="row">
             <button className={editing.style.bold ? "on" : ""} onClick={() => up({ bold: !editing.style.bold })}><b>K</b></button>
             <button className={editing.style.italic ? "on" : ""} onClick={() => up({ italic: !editing.style.italic })}><i>İ</i></button>
+            <button className={editing.style.underline ? "on" : ""} onClick={() => up({ underline: !editing.style.underline })}><u>A</u></button>
           </div>
           <label>{t("format.align")}
             <select value={editing.style.align} onChange={(e) => up({ align: e.target.value as Align })}>
-              <option value="left">Sol</option><option value="center">Orta</option><option value="right">Sağ</option>
+              <option value="left">Sol</option><option value="center">Orta</option><option value="right">Sağ</option><option value="justify">İki yana</option>
             </select>
           </label>
           <label>{t("format.lineHeight")}

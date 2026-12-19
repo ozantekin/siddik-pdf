@@ -47,6 +47,16 @@
           "Turkish"
         ]
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF Belgesi",
+        "mimeType": "application/pdf",
+        "role": "Editor"
+      }
+    ]
   }
 }

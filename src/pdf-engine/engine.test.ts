@@ -75,3 +75,19 @@ describe("PdfEngine", () => {
     expect(e.renderPage(0, 1).length).toBeGreaterThan(1000);
   });
 });
+
+describe("orijinal font", () => {
+  it("metin yalnızca orijinalde olan karakterlerden oluşuyorsa orijinal font kullanılır", async () => {
+    const e = new PdfEngine(loader);
+    e.open(fx("subset-tr.pdf"));
+    const block = e.getTextBlocks(0).find((b) => b.lines.some((l) => l.text.includes("Ödeme")))!;
+    const same = block.lines.map((l) => l.text).join(" ").split(" ").reverse().join(" ");
+    const r = await e.editBlock(0, block, same, e.styleOf(block.lines[0]));
+    expect(r.fontFallback).toBe(false);
+    const e2 = new PdfEngine(loader);
+    e2.open(fx("subset-tr.pdf"));
+    const b2 = e2.getTextBlocks(0).find((b) => b.lines.some((l) => l.text.includes("Ödeme")))!;
+    const r2 = await e2.editBlock(0, b2, "QWXZ yeni harfler", e2.styleOf(b2.lines[0]));
+    expect(r2.fontFallback).toBe(true);
+  });
+});
