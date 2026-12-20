@@ -5,7 +5,9 @@
 | mupdf (MuPDF.js, WASM) | AGPL-3.0-or-later | Bu repo da AGPL-3.0; kaynak herkese açık |
 | Tauri 2 | MIT / Apache-2.0 | |
 | React, Vite, Vitest, Zustand, Comlink | MIT | |
-| Liberation Sans/Serif (yedek fontlar) | SIL OFL 1.1 | `src/pdf-engine/fonts/` |
+| Liberation Sans/Serif/Mono (yedek fontlar) | SIL OFL 1.1 | `src/pdf-engine/fonts/` |
+| Carlito (Calibri uyumlu), 4 stil | SIL OFL 1.1 | `src/pdf-engine/fonts/Carlito-*.ttf`; kaynak: Google Fonts / @expo-google-fonts/carlito 0.4.1 |
+| Caladea (Cambria uyumlu), 4 stil | SIL OFL 1.1 | `src/pdf-engine/fonts/Caladea-*.ttf`; kaynak: Google Fonts / @expo-google-fonts/caladea 0.4.2 |
 | reportlab (yalnızca fixture üretimi) | BSD | dağıtıma girmez |
 
 ## OCR (Faz 3)

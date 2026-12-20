@@ -29,6 +29,8 @@ export function FormatPanel() {
               <option value="sans">Liberation Sans</option>
               <option value="serif">Liberation Serif</option>
               <option value="mono">Liberation Mono</option>
+              <option value="carlito">Carlito (Calibri uyumlu)</option>
+              <option value="caladea">Caladea (Cambria uyumlu)</option>
             </select>
           </label>
           <label>{t("format.size")}

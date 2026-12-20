@@ -34,7 +34,7 @@ export interface TextStyle {
   originalFont?: string;
 }
 
-export type FontKey = "sans" | "serif" | "mono";
+export type FontKey = "sans" | "serif" | "mono" | "carlito" | "caladea";
 
 export interface PageInfo {
   width: number;

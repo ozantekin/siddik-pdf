@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "../../store";
 import { cancelEdit, commitEdit } from "./actions";
 
-const FAMILY = { sans: "'Liberation Sans', Arial, sans-serif", serif: "'Liberation Serif', 'Times New Roman', serif", mono: "'Liberation Mono', 'Courier New', monospace" };
+const FAMILY = { sans: "'Liberation Sans', Arial, sans-serif", serif: "'Liberation Serif', 'Times New Roman', serif", mono: "'Liberation Mono', 'Courier New', monospace", carlito: "Carlito, Calibri, 'Segoe UI', sans-serif", caladea: "Caladea, Cambria, Georgia, serif" };
 
 export function TextEditor() {
   const { editing, zoom, set } = useStore();
