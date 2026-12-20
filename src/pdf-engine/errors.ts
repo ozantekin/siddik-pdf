@@ -1,7 +1,9 @@
 // mupdf'e bağımlı değil: ana iş parçacığı da içe aktarabilir.
+export type EngineErrorCode = "PASSWORD" | "INVALID" | "NO_DOC" | "NOT_PDF" | "UNREADABLE" | "READONLY" | "TIMEOUT";
+
 export class EngineError extends Error {
-  code: "PASSWORD" | "INVALID" | "NO_DOC";
-  constructor(code: "PASSWORD" | "INVALID" | "NO_DOC", message: string) {
+  code: EngineErrorCode;
+  constructor(code: EngineErrorCode, message: string) {
     // Comlink hata nesnesinden yalnızca name/message/stack'i taşır; kodu ikisine de yazarız.
     super(message);
     this.code = code;

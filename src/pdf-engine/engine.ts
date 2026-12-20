@@ -6,6 +6,15 @@ import { trLower } from "./turkish";
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
 
 const HISTORY_LIMIT = 50;
+/** Geri alma geçmişi için toplam bellek bütçesi (bayt). Aşılırsa en eski adımlar düşer; en az 1 adım her zaman tutulur. */
+export const HISTORY_BUDGET = 400 * 1048576;
+
+/** Bütçeyi aşan en eski kayıtları atar. Saf fonksiyon (test edilebilir). */
+export function trimHistory(stack: { length: number }[], budget: number, limit: number): void {
+  while (stack.length > limit) stack.shift();
+  let total = stack.reduce((n, x) => n + x.length, 0);
+  while (stack.length > 1 && total > budget) total -= stack.shift()!.length;
+}
 
 import { EngineError } from "./errors";
 export { EngineError };
@@ -15,6 +24,8 @@ export interface EditResult {
   overflow: boolean; // metin kutudan taştı, kutu aşağı büyüdü
   bottom: number;
 }
+
+export interface OpenInfo { pageCount: number; repaired: boolean; readOnly: boolean; canPrint: boolean }
 
 interface OrigFont { font: mupdf.Font; ref?: mupdf.PDFObject; cid?: Map<string, number>; bytes?: 1 | 2; widthOf?: (code: number) => number }
 
@@ -50,6 +61,7 @@ export function parseToUnicode(cmap: string): Map<string, number> {
 
 export class PdfEngine {
   private doc: mupdf.PDFDocument | null = null;
+  private perms = { edit: true, print: true };
   private undoStack: Uint8Array[] = [];
   private redoStack: Uint8Array[] = [];
   private fontCache = new Map<string, { font: mupdf.Font; ref: mupdf.PDFObject }>();
@@ -64,18 +76,29 @@ export class PdfEngine {
   }
 
   // ---------- belge ----------
-  open(data: Uint8Array, password?: string): { pageCount: number } {
+  open(data: Uint8Array, password?: string): OpenInfo {
+    // "%PDF-" imzası ilk 1 KB içinde aranır (bazı dosyaların başında çöp bayt olabilir).
+    const head = new TextDecoder("latin1").decode(data.subarray(0, 1024));
+    if (!head.includes("%PDF-")) throw new EngineError("NOT_PDF", "Bu dosya bir PDF değil.");
     let doc: mupdf.Document;
     try {
       doc = mupdf.Document.openDocument(data, "application/pdf");
     } catch {
-      throw new EngineError("INVALID", "Bu dosya geçerli bir PDF değil.");
+      throw new EngineError("UNREADABLE", "Bu dosya açılamadı; dosya bozuk olabilir.");
     }
-    if (!(doc instanceof mupdf.PDFDocument)) throw new EngineError("INVALID", "Bu dosya geçerli bir PDF değil.");
+    if (!(doc instanceof mupdf.PDFDocument)) throw new EngineError("NOT_PDF", "Bu dosya bir PDF değil.");
     // DİKKAT: MuPDF'te doğrulamadan sonra needsPassword() çağırmak içerik çözmeyi bozuyor; yalnızca bir kez, önce çağır.
     const encrypted = doc.needsPassword();
     if (encrypted && !doc.authenticatePassword(password ?? "")) {
       throw new EngineError("PASSWORD", "Bu PDF parola ile korunuyor.");
+    }
+    let pageCount: number;
+    try {
+      pageCount = doc.countPages();
+      if (pageCount < 1) throw new Error("sayfa yok");
+      doc.loadPage(0); // bozuk sayfa ağacı burada ortaya çıkar
+    } catch {
+      throw new EngineError("UNREADABLE", "Bu dosya açılamadı; dosya bozuk olabilir.");
     }
     this.protection = encrypted ? (password ?? "") : null;
     this.doc = doc;
@@ -83,7 +106,8 @@ export class PdfEngine {
     this.redoStack = [];
     this.fontCache.clear();
     this._dirty = false;
-    return { pageCount: doc.countPages() };
+    this.perms = { edit: doc.hasPermission("edit"), print: doc.hasPermission("print") };
+    return { pageCount, repaired: doc.wasRepaired(), readOnly: !this.perms.edit, canPrint: this.perms.print };
   }
 
   private d(): mupdf.PDFDocument {
@@ -154,8 +178,9 @@ export class PdfEngine {
     return this.d().saveToBuffer("encrypt=none").asUint8Array().slice(); // geri al kayıtları açık, parola yalnızca save()'de uygulanır
   }
   private beforeMutation(): void {
+    if (!this.perms.edit) throw new EngineError("READONLY", "Bu belgenin sahibi düzenlemeye izin vermiyor.");
     this.undoStack.push(this.snapshot());
-    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    trimHistory(this.undoStack, HISTORY_BUDGET, HISTORY_LIMIT);
     this.redoStack = [];
     this._dirty = true;
   }

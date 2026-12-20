@@ -11,8 +11,13 @@ describe.skipIf(!files.length)("gerçek PDF'ler", () => {
   for (const f of files) {
     it(`${f}: düzenle, kaydet, yeniden aç`, async () => {
       const e = new PdfEngine(loader);
-      e.open(new Uint8Array(fs.readFileSync(`${dir}/${f}`)));
+      const info = e.open(new Uint8Array(fs.readFileSync(`${dir}/${f}`)));
       const blocks = e.getTextBlocks(0);
+      if (info.readOnly) {
+        // Belge sahibi düzenlemeyi yasaklamış: kısıtlamaya saygı gösterilir (aşılmaz).
+        await expect(e.editBlock(0, blocks[0], "x", e.styleOf(blocks[0].lines[0]))).rejects.toThrow(/izin vermiyor/);
+        return;
+      }
       expect(blocks.length).toBeGreaterThan(0);
       const b = blocks.find((x) => x.lines.some((l) => l.text.includes("H E S A P"))) ?? blocks[0];
       const orig = b.lines.map((l) => l.text);
@@ -31,7 +36,10 @@ describe.skipIf(!files.length)("gerçek PDF'ler", () => {
 
     it(`${f}: görseller taşınabilir/silinebilir (varsa) ve sayfa işlemleri çalışır`, () => {
       const e = new PdfEngine(loader);
-      e.open(new Uint8Array(fs.readFileSync(`${dir}/${f}`)));
+      if (e.open(new Uint8Array(fs.readFileSync(`${dir}/${f}`))).readOnly) {
+        expect(() => e.rotatePages([0], 90)).toThrow(/izin vermiyor/);
+        return;
+      }
       const imgs = e.getImages(0);
       if (imgs.length) {
         const before = e.pageText(0);

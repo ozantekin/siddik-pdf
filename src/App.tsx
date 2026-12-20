@@ -98,7 +98,7 @@ export default function App() {
   const setMode = setModeCmd;
   const goto = (p: number) => set({ scrollTo: { page: Math.max(0, Math.min(s.sizes.length - 1, p)), n: Date.now() } });
   const ModeBtn = ({ m, icon, label }: { m: Mode; icon: React.ReactNode; label: string }) => (
-    <button className={s.mode === m ? "on" : ""} onClick={() => void setMode(m)} disabled={!s.fileName}>{icon}{label}</button>
+    <button className={s.mode === m ? "on" : ""} onClick={() => void setMode(m)} disabled={!s.fileName || (s.readOnly && m !== "view")}>{icon}{label}</button>
   );
 
   return (
@@ -134,7 +134,7 @@ export default function App() {
         </div>
         <div className="toolbar">
           <button onClick={() => void openDialog()} title={t("open")}><FolderOpen size={16} />{t("open")}</button>
-          <button onClick={() => void saveFile()} disabled={!s.fileName} title={t("save")}><Save size={16} />{t("save")}</button>
+          <button onClick={() => void saveFile()} disabled={!s.fileName || s.readOnly} title={t("save")}><Save size={16} />{t("save")}</button>
           <span className="sep" />
           <button onClick={() => void undo()} disabled={!s.canUndo} title={t("undo")}><Undo2 size={16} /></button>
           <button onClick={() => void redo()} disabled={!s.canRedo} title={t("redo")}><Redo2 size={16} /></button>
@@ -142,16 +142,16 @@ export default function App() {
           <ModeBtn m="view" icon={<Eye size={16} />} label={t("mode.view")} />
           <ModeBtn m="edit-text" icon={<TextCursorInput size={16} />} label={t("mode.editText")} />
           <ModeBtn m="add-text" icon={<Type size={16} />} label={t("mode.addText")} />
-          <button onClick={() => void addImageFromDialog()} disabled={!s.fileName}><ImageIcon size={16} />{t("mode.addImage")}</button>
+          <button onClick={() => void addImageFromDialog()} disabled={!s.fileName || s.readOnly}><ImageIcon size={16} />{t("mode.addImage")}</button>
           <ModeBtn m="form" icon={<FormInput size={16} />} label={t("mode.form")} />
           <ModeBtn m="draw" icon={<Pencil size={16} />} label={t("mode.draw")} />
           <ModeBtn m="note" icon={<StickyNote size={16} />} label={t("mode.note")} />
           <ModeBtn m="markup" icon={<Highlighter size={16} />} label={t("mode.markup")} />
-          <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
-          <button onClick={() => set({ stampDialog: true })} disabled={!s.fileName} data-testid="stampbtn"><Stamp size={16} />Filigran / Sayfa No</button>
-          <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
-          <button onClick={() => set({ compressDialog: true })} disabled={!s.fileName} data-testid="compressbtn"><Minimize2 size={16} />Sıkıştır</button>
-          <button onClick={() => set({ ocrDialog: true })} disabled={!s.fileName} data-testid="ocrbtn"><ScanText size={16} />OCR</button>
+          <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
+          <button onClick={() => set({ stampDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="stampbtn"><Stamp size={16} />Filigran / Sayfa No</button>
+          <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
+          <button onClick={() => set({ compressDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="compressbtn"><Minimize2 size={16} />Sıkıştır</button>
+          <button onClick={() => set({ ocrDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="ocrbtn"><ScanText size={16} />OCR</button>
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />
           <span className="sep" />
           <button onClick={() => zoomBy(1 / 1.2)} title={t("zoomOut")}><ZoomOut size={16} /></button>
@@ -164,12 +164,28 @@ export default function App() {
           <button onClick={() => set({ searchOpen: !s.searchOpen })} disabled={!s.fileName} title={t("find")}><Search size={16} /></button>
         </div>
         {s.searchOpen && <SearchBar />}
+        <InfoStrip />
       </header>
       <div className="body">
         {s.fileName && s.sidebar && s.mode !== "pages" ? <Thumbs /> : null}
-        {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p></div>}
+        {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p>{s.notice && <p className={"notice " + s.notice.kind} role={s.notice.kind === "error" ? "alert" : "status"}>{s.notice.text}</p>}</div>}
         <FormatPanel />
       </div>
+    </div>
+  );
+}
+
+function InfoStrip() {
+  const { fileName, repaired, readOnly, set } = useStore();
+  if (!fileName || (!repaired && !readOnly)) return null;
+  return (
+    <div className="infostrip" role="status" data-testid="infostrip">
+      <span>
+        {readOnly
+          ? "Bu belgenin sahibi düzenlemeye izin vermiyor. Belgeyi görüntüleyebilir ve yazdırabilirsiniz (izin varsa)."
+          : "Bu dosya hasarlıydı ve onarılarak açıldı. Kaydettiğinizde onarılmış hali kaydedilir."}
+      </span>
+      {!readOnly && <button onClick={() => set({ repaired: false })} title="Kapat">×</button>}
     </div>
   );
 }

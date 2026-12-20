@@ -38,6 +38,9 @@ interface State {
   noteEdit: { page: number; index: number; x: number; y: number } | null;
   compressDialog: boolean;
   reportDialog: boolean;
+  repaired: boolean;
+  readOnly: boolean;
+  canPrint: boolean;
   aboutDialog: boolean;
   update: UpdateUi;
   settingsDialog: boolean;
@@ -80,6 +83,9 @@ export const useStore = create<State>((set) => ({
   noteEdit: null,
   compressDialog: false,
   reportDialog: false,
+  repaired: false,
+  readOnly: false,
+  canPrint: true,
   aboutDialog: false,
   update: null,
   settingsDialog: false,

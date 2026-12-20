@@ -1,5 +1,6 @@
 import { engine } from "./engine-instance";
 import { errorCode } from "./pdf-engine/errors";
+import { classifyFsError } from "./platform/fs-errors";
 import { t } from "./i18n";
 import { getFs, type OpenedFile } from "./platform/fs";
 import { askUnsaved, askYesNo } from "./platform/dialogs";
@@ -19,7 +20,8 @@ function err(e: unknown) {
   console.error(e);
   logError("islem_hatasi", e);
   const code = errorCode(e);
-  const text = code === "INVALID" ? t("errInvalid") : code === "PASSWORD" ? t("errPassword") : t("errGeneric");
+  if (code === "TIMEOUT") return; // bilgi, çökme bandında gösterilir
+  const text = code === "NOT_PDF" ? "Bu dosya bir PDF değil." : code === "UNREADABLE" ? "Bu dosya açılamadı; dosya bozuk olabilir." : code === "INVALID" ? t("errInvalid") : code === "PASSWORD" ? t("errPassword") : code === "READONLY" ? "Bu belgenin sahibi düzenlemeye izin vermiyor." : code === "TIMEOUT" ? "İşlem çok uzun sürdü ve durduruldu. Çalışmanız korundu." : classifyFsError(e) ?? t("errGeneric");
   set({ notice: { kind: "error", text } });
 }
 
@@ -60,10 +62,10 @@ export async function openData(f: OpenedFile, recovered: boolean, password?: str
   const fs = await getFs();
   const t0 = performance.now();
   try {
-    await engine.open(f.data, password);
+    const info = await engine.open(f.data, password);
     const sizes = await engine.allPageSizes();
     backedUp = false;
-    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", scrollTo: { page: 0, n: Date.now() }, passwordPrompt: null, protectedDoc: await engine.isProtected() });
+    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", scrollTo: { page: 0, n: Date.now() }, passwordPrompt: null, protectedDoc: await engine.isProtected(), repaired: info.repaired, readOnly: info.readOnly, canPrint: info.canPrint });
     if (recovered) await engine.markDirty();
     requestAnimationFrame(() => {
       const el = document.getElementById("viewer");
@@ -145,7 +147,8 @@ export async function handleCrash(e: unknown, workerDied: boolean): Promise<void
   } catch (e2) {
     logError("kurtarma_basarisiz", e2);
   }
-  set({ crashBanner: kurtarildi ? "Bir sorun oluştu. Çalışmanız kurtarıldı." : "Bir sorun oluştu." });
+  const timeout = errorCode(e) === "TIMEOUT";
+  set({ crashBanner: timeout ? "İşlem çok uzun sürdü ve durduruldu. Çalışmanız korundu." : kurtarildi ? "Bir sorun oluştu. Çalışmanız kurtarıldı." : "Bir sorun oluştu." });
 }
 
 export async function undo(): Promise<void> {
