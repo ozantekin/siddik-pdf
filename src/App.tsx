@@ -20,6 +20,7 @@ import { installCloseGuard } from "./platform/window";
 import { baseName } from "./platform/platform";
 import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
 import { fit, runCommand, setMode as setModeCmd, zoomBy } from "./commands";
+import { blockBrowserZoom, watchPixelRatio } from "./features/viewer/pinch";
 import { installNativeBridge } from "./native-bridge";
 import { hasNativeMenu } from "./platform/platform";
 import "./app.css";
@@ -53,6 +54,8 @@ export default function App() {
 
   useEffect(() => {
     startAutosave();
+    const offZoom = blockBrowserZoom();
+    const offDpr = watchPixelRatio(() => useStore.getState().set({ version: useStore.getState().version + 1 }));
     let offOpen = () => {}, offClose = () => {}, offNative = () => {}, dead = false;
     void startOpenFiles().then((f) => { if (dead) f(); else offOpen = f; });
     void installNativeBridge().then((f) => { if (dead) f(); else offNative = f; });
@@ -75,7 +78,7 @@ export default function App() {
       void runCommand(cmd, "key");
     };
     window.addEventListener("keydown", onKey);
-    return () => { dead = true; offOpen(); offClose(); offNative(); window.removeEventListener("keydown", onKey); };
+    return () => { dead = true; offOpen(); offClose(); offNative(); offZoom(); offDpr(); window.removeEventListener("keydown", onKey); };
   }, [set]);
 
   const setMode = setModeCmd;

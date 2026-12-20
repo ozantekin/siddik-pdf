@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "../../store";
 import { PageView, PAGE_GAP } from "./PageView";
+import { usePinchZoom } from "./pinch";
 
 export function Viewer() {
   const { sizes, zoom, scrollTo, set } = useStore();
   const box = useRef<HTMLDivElement>(null);
+  usePinchZoom(box);
 
   const offsets = useRef<number[]>([]);
   offsets.current = sizes.reduce<number[]>((acc, _s, i) => {
