@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -500,6 +500,71 @@ export class PdfEngine {
     return true;
   }
 
+
+
+  // ---------- yapışkan not ----------
+  static readonly NOTE_SIZE = 22;
+
+  private noteAt(page: mupdf.PDFPage, index: number): mupdf.PDFAnnotation | null {
+    const a = page.getAnnotations()[index];
+    return a && a.getType() === "Text" ? a : null;
+  }
+
+  /** (x,y) = simgenin sol üst köşesi (sayfa uzayı, y aşağı). Eklenen notun annotation sırasını döndürür. */
+  addNote(pageIndex: number, x: number, y: number, text: string, color: RGB = [1, 0.9, 0.2]): number {
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation("Text");
+    const n = PdfEngine.NOTE_SIZE;
+    a.setIcon("Note");
+    a.setColor(color);
+    a.setContents(text);
+    a.setRect([x, y, x + n, y + n]);
+    a.setCreationDate(new Date());
+    a.update();
+    return page.getAnnotations().length - 1;
+  }
+
+  getNotes(pageIndex: number): NoteObj[] {
+    const out: NoteObj[] = [];
+    this.page(pageIndex)
+      .getAnnotations()
+      .forEach((a, index) => {
+        if (a.getType() !== "Text") return;
+        const c = a.getColor();
+        out.push({ index, text: a.getContents(), color: c.length >= 3 ? ([c[0], c[1], c[2]] as RGB) : ([1, 0.9, 0.2] as RGB), rect: a.getRect() as Rect });
+      });
+    return out;
+  }
+
+  setNoteText(pageIndex: number, index: number, text: string): boolean {
+    if (!this.noteAt(this.page(pageIndex), index)) return false;
+    this.beforeMutation();
+    const a = this.noteAt(this.page(pageIndex), index)!;
+    a.setContents(text);
+    a.setModificationDate(new Date());
+    a.update();
+    return true;
+  }
+
+  moveNote(pageIndex: number, index: number, x: number, y: number): boolean {
+    if (!this.noteAt(this.page(pageIndex), index)) return false;
+    this.beforeMutation();
+    const a = this.noteAt(this.page(pageIndex), index)!;
+    const n = PdfEngine.NOTE_SIZE;
+    a.setRect([x, y, x + n, y + n]);
+    a.update();
+    return true;
+  }
+
+  deleteNote(pageIndex: number, index: number): boolean {
+    if (!this.noteAt(this.page(pageIndex), index)) return false;
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    page.deleteAnnotation(page.getAnnotations()[index]);
+    page.update();
+    return true;
+  }
 
   // ---------- form doldurma ----------
   /** Radyo grubunda getValue() tüm grup için aynıdır; kutunun kendi durumu /AS içindedir. */

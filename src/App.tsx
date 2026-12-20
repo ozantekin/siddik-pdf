@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Minimize2, Lock, Stamp, FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { StickyNote, Minimize2, Lock, Stamp, FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
@@ -137,6 +137,7 @@ export default function App() {
           <ModeBtn m="add-text" icon={<Type size={16} />} label={t("mode.addText")} />
           <button onClick={() => void addImageFromDialog()} disabled={!s.fileName}><ImageIcon size={16} />{t("mode.addImage")}</button>
           <ModeBtn m="form" icon={<FormInput size={16} />} label={t("mode.form")} />
+          <ModeBtn m="note" icon={<StickyNote size={16} />} label={t("mode.note")} />
           <ModeBtn m="markup" icon={<Highlighter size={16} />} label={t("mode.markup")} />
           <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
           <button onClick={() => set({ stampDialog: true })} disabled={!s.fileName} data-testid="stampbtn"><Stamp size={16} />Filigran / Sayfa No</button>

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
-export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form";
+export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form" | "note";
 
 export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
 
@@ -29,6 +29,7 @@ interface State {
   signatureDialog: boolean;
   stampDialog: boolean;
   protectDialog: boolean;
+  noteEdit: { page: number; index: number; x: number; y: number } | null;
   compressDialog: boolean;
   protectedDoc: boolean;
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
@@ -60,6 +61,7 @@ export const useStore = create<State>((set) => ({
   signatureDialog: false,
   stampDialog: false,
   protectDialog: false,
+  noteEdit: null,
   compressDialog: false,
   protectedDoc: false,
   passwordPrompt: null,

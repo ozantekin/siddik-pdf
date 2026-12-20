@@ -103,3 +103,10 @@ export interface CompressResult {
   after: number;
   images: number; // yeniden sıkıştırılan görsel sayısı
 }
+
+export interface NoteObj {
+  index: number; // sayfa annotation listesindeki sıra
+  text: string;
+  color: RGB;
+  rect: Rect; // simge alanı, sayfa uzayı (y aşağı)
+}

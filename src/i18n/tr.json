@@ -5,7 +5,7 @@
   "undo": "Geri Al", "redo": "Yinele", "find": "Bul…",
   "zoomIn": "Yakınlaştır", "zoomOut": "Uzaklaştır", "fitWidth": "Genişliğe sığdır", "fitPage": "Sayfaya sığdır",
   "nextPage": "Sonraki sayfa", "prevPage": "Önceki sayfa",
-  "mode": { "view": "Görüntüle", "editText": "Metni Düzenle", "addText": "Metin Ekle", "pages": "Sayfaları Düzenle", "addImage": "Görüntü Ekle", "markup": "Vurgula", "sign": "İmza", "form": "Formu Doldur" },
+  "mode": { "view": "Görüntüle", "editText": "Metni Düzenle", "addText": "Metin Ekle", "pages": "Sayfaları Düzenle", "addImage": "Görüntü Ekle", "markup": "Vurgula", "sign": "İmza", "form": "Formu Doldur", "note": "Not" },
   "empty": "Bir PDF açmak için “Aç” düğmesini kullanın veya dosyayı buraya sürükleyin.",
   "scanned": "Bu sayfa taranmış bir görüntü; metni doğrudan düzenlenemez.",
   "overflow": "Metin kutuya sığmadı, kutu aşağı doğru büyütüldü. Alttaki içerikle çakışma olabilir.",

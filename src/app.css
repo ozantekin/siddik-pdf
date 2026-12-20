@@ -94,3 +94,12 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .level { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid #ccd; border-radius: 6px; cursor: pointer; }
 .level.on { border-color: #1a73e8; background: #eef4ff; }
 .est { font-weight: 600; min-height: 1.4em; }
+
+.nlayer { position: absolute; inset: 0; z-index: 4; cursor: crosshair; touch-action: none; }
+.nhit { position: absolute; cursor: pointer; border-radius: 3px; }
+.nhit:hover { outline: 2px solid #1a73e8; }
+.npop { position: absolute; z-index: 6; background: #fffbe0; border: 1px solid #c9b800; border-radius: 6px; padding: 6px; width: 240px; box-shadow: 0 4px 14px #0004; cursor: default; }
+.npop textarea { width: 100%; height: 90px; box-sizing: border-box; resize: vertical; font: 13px system-ui; border: 1px solid #d8cc60; border-radius: 4px; padding: 5px; }
+.npop .row { display: flex; justify-content: space-between; margin-top: 6px; }
+.npop .row button { padding: 4px 10px; cursor: pointer; }
+.npop .primary { background: #1a73e8; color: #fff; border: 0; border-radius: 4px; }

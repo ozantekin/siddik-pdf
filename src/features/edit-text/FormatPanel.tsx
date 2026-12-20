@@ -18,8 +18,8 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
-      {mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !editing ? (
+      {mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. Ctrl+Enter ile kaydedin.</p></> : mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !editing ? (
         <p className="hint">{t("format.hint")}</p>
       ) : (
         <>
