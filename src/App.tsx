@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ScanText, Pencil, StickyNote, Minimize2, Lock, Stamp, FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { ScanText, Pencil, StickyNote, Minimize2, Lock, Stamp, FormInput, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
@@ -29,6 +29,7 @@ import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
 import { onEngineCrash } from "./engine-instance";
 import { installNativeBridge } from "./native-bridge";
 import { hasNativeMenu } from "./platform/platform";
+import { Tour, Welcome, tourSeen } from "./features/welcome/Welcome";
 import "./app.css";
 
 const K = (id: CommandId) => shortcutLabel(id);
@@ -57,6 +58,8 @@ function Menu({ label, items }: { label: string; items: ([string, string, () => 
 export default function App() {
   const s = useStore();
   const { set } = s;
+
+  useEffect(() => { if (!tourSeen()) set({ tourOpen: true }); }, [set]);
 
   useEffect(() => {
     // Panodan görsel yapıştır (Ctrl/⌘+V): metin alanındayken karışmaz.
@@ -134,6 +137,7 @@ export default function App() {
       <OpenPasswordDialog />
       <ProtectDialog />
       <ReportDialog />
+      <Tour />
       <AboutDialog />
       <SettingsDialog />
       <CrashBanner />
@@ -144,7 +148,7 @@ export default function App() {
           <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
-          <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Sıddık PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
+          <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Tanıtımı Tekrar Göster", "", () => set({ tourOpen: true })], ["Sıddık PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
           <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>
         </div>
         <div className="toolbar">
@@ -183,7 +187,7 @@ export default function App() {
       </header>
       <div className="body">
         {s.fileName && s.sidebar && s.mode !== "pages" ? <Thumbs /> : null}
-        {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p>{s.notice && <p className={"notice " + s.notice.kind} role={s.notice.kind === "error" ? "alert" : "status"}>{s.notice.text}</p>}</div>}
+        {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <Welcome />}
         <FormatPanel />
       </div>
     </div>

@@ -111,3 +111,10 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .dlg label { display: block; margin: 6px 0; } .dfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .notices { max-height: 60vh; overflow: auto; white-space: pre-wrap; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; background: #f6f6f6; padding: 8px; border-radius: 4px; }
 .infostrip { display: flex; gap: 12px; align-items: center; padding: 6px 12px; background: #fff4d6; border-bottom: 1px solid #e5c76b; font-size: 13px; } .infostrip button { margin-left: auto; }
+
+.welcome h2 { margin: 8px 0 4px; color: #333; } .welcome p { max-width: 460px; text-align: center; }
+.welcome .big { font-size: 16px; padding: 10px 22px; margin: 12px 0; background: #1a73e8; color: #fff; border: 0; border-radius: 6px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.welcome .recent { margin-top: 18px; display: grid; gap: 4px; min-width: 280px; } .welcome .recent h3 { margin: 0 0 4px; font-size: 13px; color: #555; }
+.welcome .recent button { text-align: left; padding: 6px 10px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; }
+.dlg.tour { width: 440px; } .dlg.tour h3 { margin-top: 0; } .dlg.tour p { line-height: 1.5; }
+.dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0; } .dots span { width: 8px; height: 8px; border-radius: 50%; background: #ccc; } .dots span.on { background: #1a73e8; }
