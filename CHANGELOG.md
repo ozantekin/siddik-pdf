@@ -5,6 +5,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.0.0] - 2026-12-20
+
 ### Eklendi
 - Mac desteği: Apple Silicon ve Intel'li Mac'ler için tek indirme dosyası.
 - PDF'e yapışkan not, serbest çizim, vurgulama ve imza ekleme.
