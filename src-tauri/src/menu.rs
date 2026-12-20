@@ -94,6 +94,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
 
   let mode_menu = SubmenuBuilder::new(app, "Mod").item(&m_view).item(&m_edit).item(&m_pages).build()?;
 
+  let help_menu = SubmenuBuilder::new(app, "Yardım")
+    .item(&item(app, "report", "Sorun Bildir…", None)?)
+    .item(&item(app, "openLogs", "Sorun Kaydı Klasörünü Aç", None)?)
+    .build()?;
+
   let window_menu = SubmenuBuilder::new(app, "Pencere")
     .item(&PredefinedMenuItem::minimize(app, Some("Küçült"))?)
     .item(&PredefinedMenuItem::maximize(app, Some("Yakınlaştır"))?)
@@ -106,6 +111,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
     .item(&view_menu)
     .item(&mode_menu)
     .item(&window_menu)
+    .item(&help_menu)
     .build()?;
 
   let needs_doc = vec![save_as, close, find, find_next, find_prev, zoom_in, zoom_out, fit_width, fit_page, sidebar, m_view, m_edit, m_pages];

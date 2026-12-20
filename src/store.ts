@@ -36,6 +36,8 @@ interface State {
   drawTool: "pen" | "erase";
   noteEdit: { page: number; index: number; x: number; y: number } | null;
   compressDialog: boolean;
+  reportDialog: boolean;
+  crashBanner: string | null;
   protectedDoc: boolean;
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
@@ -73,6 +75,8 @@ export const useStore = create<State>((set) => ({
   drawTool: "pen",
   noteEdit: null,
   compressDialog: false,
+  reportDialog: false,
+  crashBanner: null,
   protectedDoc: false,
   passwordPrompt: null,
   pendingSignature: null,

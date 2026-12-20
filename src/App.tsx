@@ -14,13 +14,15 @@ import { PagesGrid } from "./features/pages/PagesGrid";
 import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
 import { cancelEdit } from "./features/edit-text/actions";
-import { confirmDiscard, openDialog, openRecent, startOpenFiles, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
+import { confirmDiscard, openDialog, openRecent, startOpenFiles, redo, runSearch, saveFile, startAutosave, handleCrash, stepHit, undo } from "./file-ops";
 import { loadRecent } from "./platform/fs";
 import { installCloseGuard } from "./platform/window";
 import { baseName } from "./platform/platform";
 import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
 import { fit, runCommand, setMode as setModeCmd, zoomBy } from "./commands";
 import { blockBrowserZoom, watchPixelRatio } from "./features/viewer/pinch";
+import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
+import { onEngineCrash } from "./engine-instance";
 import { installNativeBridge } from "./native-bridge";
 import { hasNativeMenu } from "./platform/platform";
 import "./app.css";
@@ -54,6 +56,11 @@ export default function App() {
 
   useEffect(() => {
     startAutosave();
+    onEngineCrash((e) => void handleCrash(e, true));
+    const onErr = (e: ErrorEvent) => void handleCrash(e.error ?? e.message, false);
+    const onRej = (e: PromiseRejectionEvent) => void handleCrash(e.reason, false);
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
     const offZoom = blockBrowserZoom();
     const offDpr = watchPixelRatio(() => useStore.getState().set({ version: useStore.getState().version + 1 }));
     let offOpen = () => {}, offClose = () => {}, offNative = () => {}, dead = false;
@@ -78,7 +85,7 @@ export default function App() {
       void runCommand(cmd, "key");
     };
     window.addEventListener("keydown", onKey);
-    return () => { dead = true; offOpen(); offClose(); offNative(); offZoom(); offDpr(); window.removeEventListener("keydown", onKey); };
+    return () => { dead = true; offOpen(); offClose(); offNative(); offZoom(); offDpr(); window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); window.removeEventListener("keydown", onKey); };
   }, [set]);
 
   const setMode = setModeCmd;
@@ -104,12 +111,15 @@ export default function App() {
       <OcrDialog />
       <OpenPasswordDialog />
       <ProtectDialog />
+      <ReportDialog />
+      <CrashBanner />
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>
           <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems()]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
+          <Menu label={t("menu.help")} items={[[t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
           <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>
         </div>
         <div className="toolbar">

@@ -4,6 +4,10 @@ import { t } from "./i18n";
 import { getFs, type OpenedFile } from "./platform/fs";
 import { askUnsaved, askYesNo } from "./platform/dialogs";
 import { pickPdfs } from "./platform/platform";
+import { logError, logInfo } from "./diagnostics/logger";
+import { docSummary } from "./diagnostics/scrub";
+import { createRecoveryScheduler } from "./recovery";
+import { recoverAfterCrash } from "./crash";
 import { useStore } from "./store";
 import { refreshHistory } from "./features/edit-text/actions";
 
@@ -13,6 +17,7 @@ const recoveryKey = (name: string) => `${name}.recovery.pdf`;
 
 function err(e: unknown) {
   console.error(e);
+  logError("islem_hatasi", e);
   const code = errorCode(e);
   const text = code === "INVALID" ? t("errInvalid") : code === "PASSWORD" ? t("errPassword") : t("errGeneric");
   set({ notice: { kind: "error", text } });
@@ -53,6 +58,7 @@ export async function loadFile(f: OpenedFile): Promise<void> {
 /** Belgeyi motora açar; parola gerekiyorsa parola penceresini gösterir (password ile yeniden çağrılır). */
 export async function openData(f: OpenedFile, recovered: boolean, password?: string): Promise<boolean> {
   const fs = await getFs();
+  const t0 = performance.now();
   try {
     await engine.open(f.data, password);
     const sizes = await engine.allPageSizes();
@@ -65,6 +71,7 @@ export async function openData(f: OpenedFile, recovered: boolean, password?: str
     });
     await refreshHistory();
     if (f.path) fs.pushRecent(f.path);
+    logInfo("belge_acildi", { belge: docSummary(f.name, sizes.length, f.data.length), kurtarilmis: recovered, sureMs: Math.round(performance.now() - t0) });
     return true;
   } catch (e) {
     if (errorCode(e) === "PASSWORD") {
@@ -83,6 +90,7 @@ export async function saveFile(forceAs = false): Promise<void> {
   const { path, fileName } = useStore.getState();
   if (!fileName) return;
   const fs = await getFs();
+  const t0 = performance.now();
   try {
     const data = await engine.save();
     if (path && !forceAs) {
@@ -96,23 +104,48 @@ export async function saveFile(forceAs = false): Promise<void> {
     }
     await engine.markSaved();
     await fs.clearRecovery(recoveryKey(fileName));
+    logInfo("kaydedildi", { boyutKB: Math.round(data.length / 1024), sureMs: Math.round(performance.now() - t0) });
     set({ dirty: false, notice: { kind: "info", text: t("saved") } });
   } catch (e) {
     err(e);
   }
 }
 
-/** Otomatik kurtarma: kaydedilmemiş değişiklik varken 20 sn'de bir. */
+const writeRecoveryNow = async () => {
+  const { dirty, fileName } = useStore.getState();
+  if (!dirty || !fileName) return;
+  await (await getFs()).writeRecovery(recoveryKey(fileName), await engine.save());
+};
+const recovery = createRecoveryScheduler(writeRecoveryNow);
+
+/** Otomatik kurtarma: değişiklikten ~1,5 sn sonra (ve güvence olarak 20 sn'de bir) kurtarma dosyası yazılır. */
 export function startAutosave(): void {
-  setInterval(async () => {
-    const { dirty, fileName } = useStore.getState();
-    if (!dirty || !fileName) return;
-    try {
-      await (await getFs()).writeRecovery(recoveryKey(fileName), await engine.save());
-    } catch (e) {
-      console.error(e);
+  useStore.subscribe((s, p) => {
+    if (s.dirty && (s.version !== p.version || !p.dirty)) recovery.schedule();
+  });
+  setInterval(() => void recovery.flush(), 20000);
+}
+
+/** Yakalanmamış hata / Worker çökmesi: günlüğe yaz, belgeyi kurtar, kullanıcıya Türkçe bilgi ver. */
+export async function handleCrash(e: unknown, workerDied: boolean): Promise<void> {
+  logError(workerDied ? "worker_coktu" : "yakalanmamis_hata", e);
+  let kurtarildi = false;
+  try {
+    if (workerDied) {
+      const fs = await getFs();
+      const r = await recoverAfterCrash({
+        state: () => ({ fileName: useStore.getState().fileName, path: useStore.getState().path }),
+        readRecovery: (n) => fs.readRecovery(n), recoveryKey, openPath: (p) => fs.openPath(p), open: (f, rec) => openData(f, rec),
+      });
+      kurtarildi = r === "kurtarildi" || r === "diskten";
+    } else {
+      await recovery.flush(); // belge sağlam, yine de son hali yaz
+      kurtarildi = useStore.getState().dirty;
     }
-  }, 20000);
+  } catch (e2) {
+    logError("kurtarma_basarisiz", e2);
+  }
+  set({ crashBanner: kurtarildi ? "Bir sorun oluştu. Çalışmanız kurtarıldı." : "Bir sorun oluştu." });
 }
 
 export async function undo(): Promise<void> {

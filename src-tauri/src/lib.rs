@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 
+mod diag;
 #[cfg(target_os = "macos")]
 mod menu;
 
@@ -135,7 +136,12 @@ pub fn run() {
       set_document_state,
       set_recent_menu,
       quit_app,
-      request_quit
+      request_quit,
+      diag::write_log,
+      diag::open_log_dir,
+      diag::reveal_path,
+      diag::system_info,
+      diag::create_report
     ]);
 
   // Pencere boyutu/konumu yalnızca macOS'ta hatırlanır (Windows davranışı değişmesin).

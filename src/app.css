@@ -107,3 +107,5 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .dlayer { position: absolute; inset: 0; z-index: 4; touch-action: none; user-select: none; }
 .bar { height: 10px; background: #e3e6ee; border-radius: 5px; overflow: hidden; margin: 10px 0 4px; }
 .bar > div { height: 100%; background: #1a73e8; transition: width .3s; }
+.crash-banner { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #fff4d6; border: 1px solid #e5c76b; border-radius: 6px; box-shadow: 0 2px 10px #0003; }
+.dlg label { display: block; margin: 6px 0; } .dfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }

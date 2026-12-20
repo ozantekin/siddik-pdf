@@ -1,6 +1,7 @@
 {
   "app": "Sıddık PDF",
-  "menu": { "file": "Dosya", "edit": "Düzen", "view": "Görünüm" },
+  "menu": { "file": "Dosya", "edit": "Düzen", "view": "Görünüm", "help": "Yardım" },
+  "reportProblem": "Sorun Bildir…", "openLogs": "Sorun Kaydı Klasörünü Aç",
   "open": "Aç…", "save": "Kaydet", "saveAs": "Farklı Kaydet…", "recent": "Son açılanlar", "noRecent": "Yok",
   "undo": "Geri Al", "redo": "Yinele", "find": "Bul…",
   "zoomIn": "Yakınlaştır", "zoomOut": "Uzaklaştır", "fitWidth": "Genişliğe sığdır", "fitPage": "Sayfaya sığdır",
