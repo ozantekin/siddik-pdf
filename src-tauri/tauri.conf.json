@@ -61,7 +61,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI3OEU3QTQ5QjcxQjU1RjUKUldUMVZSdTNTWHFPdDV3VXVKdDZweVRFa1lGTHF1S3ZwSGdXdkhwbHhERWU2S2FFZXNSOGlrb3IK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERFNzI2QkMwRUI0RDc1N0MKUldSOGRVM3J3R3R5M2g3di9yazBYREhYSktacFFkdjl4ZDVDMGVoR3hNbEFYdlRQeEFXVWJwQmEK",
       "endpoints": [
         "https://github.com/ozantekin/siddik-pdf/releases/latest/download/latest.json"
       ],
