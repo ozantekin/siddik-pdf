@@ -1,7 +1,7 @@
 {
   "name": "siddik-pdf",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,12 @@
     "dev:browser": "vite",
     "test": "vitest run",
     "tauri": "tauri",
-    "postinstall": "node scripts/copy-ocr.mjs"
+    "postinstall": "node scripts/copy-ocr.mjs",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major",
+    "release:beta": "node scripts/release.mjs beta",
+    "version:sync": "node scripts/sync-version.mjs"
   },
   "dependencies": {
     "@tauri-apps/plugin-dialog": "^2.9.0",

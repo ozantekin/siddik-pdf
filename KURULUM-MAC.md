@@ -6,7 +6,7 @@ Uygulama ücretsizdir ve Apple'ın ücretli geliştirici programına dahil **de�
 Gereksinim: macOS 12 (Monterey) veya yenisi, Apple Silicon (M1/M2/M3/M4) ya da Intel. Tek `universal` dosya ikisinde de çalışır.
 
 ## 1. Yükleme
-1. `Sıddık PDF_<sürüm>_universal.dmg` dosyasına çift tıklayın.
+1. [README](README.md)'deki **Mac için İndir** düğmesiyle indirdiğiniz `SiddikPDF-Mac.dmg` dosyasına çift tıklayın.
 2. Açılan pencerede **Sıddık PDF** simgesini **Applications (Uygulamalar)** klasörüne sürükleyin.
 3. Pencereyi kapatın, masaüstündeki disk simgesine sağ tıklayıp "Çıkar" deyin.
 
@@ -40,4 +40,4 @@ Finder'da bir PDF'e sağ tıklayın → **Birlikte Aç → Sıddık PDF**. Varsa
 ## 5. Kaldırma
 Uygulamalar'dan **Sıddık PDF**'i Çöp Kutusu'na atın. İsterseniz yukarıdaki veri klasörünü de silin.
 
-*(Ekran görüntüleri bir Mac'te çekilip bu belgeye eklenecek: `docs/img/mac-*.png`.)*
+Ekran görüntüleri: [Uygulamalar'a sürükle](docs/images/mac-surukle.png) · [Yine de Aç](docs/images/mac-yine-de-ac.png)
