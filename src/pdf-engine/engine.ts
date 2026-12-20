@@ -16,6 +16,7 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
   while (stack.length > 1 && total > budget) total -= stack.shift()!.length;
 }
 
+import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
 export { EngineError };
 
@@ -461,6 +462,8 @@ export class PdfEngine {
 
   /** Yeni görsel ekler (PNG/JPG). x,y: sol üst; w: genişlik (orantılı yükseklik). */
   addImage(pageIndex: number, data: Uint8Array, x: number, y: number, w: number): ImageObj {
+    const bad = unsupportedImageMessage(data);
+    if (bad) throw new EngineError("INVALID", bad);
     let img: mupdf.Image;
     try {
       img = new mupdf.Image(data);
@@ -468,8 +471,12 @@ export class PdfEngine {
       throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
     }
     this.beforeMutation();
-    const h = (w * img.getHeight()) / img.getWidth();
-    this.placeImage(pageIndex, img, [w, 0, 0, h, x, y]);
+    // MuPDF EXIF yönünü uygulamaz: telefon fotoğrafları yan yatmasın diye matrisi biz döndürürüz.
+    const o = exifOrientation(data);
+    const swap = o >= 5;
+    const dw = w, dh = (w * (swap ? img.getWidth() : img.getHeight())) / (swap ? img.getHeight() : img.getWidth());
+    const [x0, ax, cx, y0, ay, cy] = orientationMatrix(o);
+    this.placeImage(pageIndex, img, [dw * ax, dh * ay, dw * cx, dh * cy, x + dw * x0, y + dh * y0]);
     const all = this.getImages(pageIndex);
     return all[all.length - 1];
   }

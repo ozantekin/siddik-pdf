@@ -11,7 +11,7 @@ import { StampDialog } from "./features/stamp/StampDialog";
 import { SignatureDialog } from "./features/signature/SignatureDialog";
 import { deleteMarkup } from "./features/annotate/actions";
 import { PagesGrid } from "./features/pages/PagesGrid";
-import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
+import { addImageData, addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
 import { cancelEdit } from "./features/edit-text/actions";
 import { confirmDiscard, openDialog, openRecent, startOpenFiles, redo, runSearch, saveFile, startAutosave, handleCrash, stepHit, undo } from "./file-ops";
@@ -57,6 +57,20 @@ function Menu({ label, items }: { label: string; items: ([string, string, () => 
 export default function App() {
   const s = useStore();
   const { set } = s;
+
+  useEffect(() => {
+    // Panodan görsel yapıştır (Ctrl/⌘+V): metin alanındayken karışmaz.
+    const onPaste = (e: ClipboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => /^image\/(png|jpe?g)$/.test(x.type));
+      if (!f) return;
+      e.preventDefault();
+      void f.arrayBuffer().then((b) => addImageData(new Uint8Array(b)));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
 
   useEffect(() => {
     startAutosave();
@@ -109,6 +123,7 @@ export default function App() {
         // Tarayıcı modu (geliştirme/test). Tauri'de sürükle-bırak platform/fs.tauri.ts içindeki olaydan gelir.
         e.preventDefault();
         const f = e.dataTransfer.files[0];
+        if (f && /^image\/(png|jpe?g)$/.test(f.type) && useStore.getState().fileName) return void addImageData(new Uint8Array(await f.arrayBuffer()));
         if (f && /\.pdf$/i.test(f.name) && (await confirmDiscard())) await (await import("./file-ops")).loadFile({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
       }}
     >

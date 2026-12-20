@@ -18,14 +18,20 @@ const select = (page: number, o: ImageObj | null) =>
   set({ selection: o ? { kind: "image", page, index: o.index, bbox: o.bbox } : null });
 
 export async function addImageFromDialog(): Promise<void> {
-  const { fileName, currentPage, sizes } = useStore.getState();
-  if (!fileName) return;
+  if (!useStore.getState().fileName) return;
   const f = await (await getFs()).openImageDialog();
   if (!f) return;
+  await addImageData(f.data);
+}
+
+/** Pano veya sürükle-bırak ile gelen görseli geçerli sayfaya ekler. */
+export async function addImageData(data: Uint8Array): Promise<void> {
+  const { fileName, currentPage, sizes, readOnly } = useStore.getState();
+  if (!fileName || readOnly) return;
   try {
     const sz = sizes[currentPage];
     const w = Math.min(220, sz.width / 2);
-    const o = await engine.addImage(currentPage, f.data, (sz.width - w) / 2, sz.height / 4, w);
+    const o = await engine.addImage(currentPage, data, (sz.width - w) / 2, sz.height / 4, w);
     set({ mode: "edit-text", editing: null });
     bump();
     select(currentPage, o);

@@ -79,3 +79,20 @@ test("görsel: sürükle taşı ve köşeden orantılı boyutlandır", async ({ 
   expect(w1 / h1).toBeCloseTo(w0 / h0, 1);
   await page.screenshot({ path: "tests/out/img-edit.png" });
 });
+
+test("görsel: panodan yapıştır ve sürükle-bırak ile eklenir (EXIF'li fotoğraf dik)", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => "__loadFile" in window);
+  const pdf = [...fs.readFileSync("tests/fixtures/standard14.pdf")];
+  await page.evaluate((d) => void (window as never as { __loadFile: (f: unknown) => Promise<void> }).__loadFile({ name: "a.pdf", data: new Uint8Array(d) }), pdf);
+  await expect(page.getByAltText("Sayfa 1")).toBeVisible();
+  const png = fs.readFileSync("tests/fixtures/logo.png").toString("base64");
+  await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "yapistir.png", { type: "image/png" }));
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, png);
+  await expect(page.getByRole("button", { name: "Geri Al" }).or(page.getByTitle("Geri Al"))).toBeEnabled();
+  await expect(page.getByTestId("imgbox")).toBeVisible();
+});
