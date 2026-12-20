@@ -15,7 +15,11 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Yüksek/kritik açık varsa kırmızı olur
+      # Programa giren (üretim) bağımlılıklar: yüksek açık varsa iş başarısız olur.
+      - run: npm audit --omit=dev --audit-level=high
+      # Yalnızca geliştirme araçları: bilgi amaçlı, programa girmez; işi bozmaz.
       - run: npm audit --audit-level=high
+        continue-on-error: true
       - name: cargo audit
         run: |
           cargo install cargo-audit --locked --quiet

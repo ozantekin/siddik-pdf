@@ -32,7 +32,7 @@ const LICENSE_FILE = /^(licen[sc]e|licen[sc]e[-_.].*|copying.*|notice.*|unlicens
 const readLicenseFiles = (dir) => { try { return fs.readdirSync(dir).filter((f) => LICENSE_FILE.test(f) && fs.statSync(path.join(dir, f)).isFile()).map((f) => fs.readFileSync(path.join(dir, f), "utf8")); } catch { return []; } };
 
 function npmPackages() {
-  const out = execFileSync("npx", ["license-checker-rseidelsohn", "--production", "--json"], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] });
+  const out = execFileSync(process.execPath, ["node_modules/license-checker-rseidelsohn/bin/license-checker-rseidelsohn.js", "--production", "--json"], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] });
   const self = JSON.parse(fs.readFileSync("package.json", "utf8"));
   return Object.entries(JSON.parse(out)).filter(([k]) => !k.startsWith(`${self.name}@`)).map(([k, v]) => ({ name: k, license: String(v.licenses).replace(/^\(|\)$/g, ""), url: v.repository ?? v.url ?? "", texts: v.licenseFile && fs.existsSync(v.licenseFile) ? [fs.readFileSync(v.licenseFile, "utf8")] : [] }));
 }
