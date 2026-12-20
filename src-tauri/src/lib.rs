@@ -96,6 +96,12 @@ fn set_recent_menu(app: tauri::AppHandle, names: Vec<String>) {
   let _ = (app, names);
 }
 
+/// macOS: WKWebView'in yerel yazdırma penceresini açar. (Windows'ta arayüz `window.print()` çağırır.)
+#[tauri::command]
+fn print_webview(window: tauri::WebviewWindow) -> Result<(), String> {
+  window.print().map_err(|e| e.to_string())
+}
+
 /// Kullanıcı kaydet/kaydetme dediyse uygulamayı gerçekten kapatır.
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle, flags: tauri::State<Flags>) {
@@ -139,6 +145,7 @@ pub fn run() {
       set_document_state,
       set_recent_menu,
       quit_app,
+      print_webview,
       request_quit,
       diag::write_log,
       diag::open_log_dir,

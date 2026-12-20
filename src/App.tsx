@@ -29,6 +29,7 @@ import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
 import { onEngineCrash } from "./engine-instance";
 import { installNativeBridge } from "./native-bridge";
 import { hasNativeMenu } from "./platform/platform";
+import { PrintDialog } from "./features/print/PrintDialog";
 import { Tour, Welcome, tourSeen } from "./features/welcome/Welcome";
 import "./app.css";
 
@@ -138,6 +139,7 @@ export default function App() {
       <ProtectDialog />
       <ReportDialog />
       <Tour />
+      <PrintDialog />
       <AboutDialog />
       <SettingsDialog />
       <CrashBanner />
@@ -145,7 +147,7 @@ export default function App() {
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>
-          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
+          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Tanıtımı Tekrar Göster", "", () => set({ tourOpen: true })], ["Sıddık PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />

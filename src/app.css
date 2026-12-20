@@ -118,3 +118,4 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .welcome .recent button { text-align: left; padding: 6px 10px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; }
 .dlg.tour { width: 440px; } .dlg.tour h3 { margin-top: 0; } .dlg.tour p { line-height: 1.5; }
 .dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0; } .dots span { width: 8px; height: 8px; border-radius: 50%; background: #ccc; } .dots span.on { background: #1a73e8; }
+#print-root { display: none; }

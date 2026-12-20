@@ -26,6 +26,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
   let open = item(app, "open", "Aç…", Some("CmdOrCtrl+O"))?;
   let save = item(app, "save", "Kaydet", Some("CmdOrCtrl+S"))?;
   let save_as = item(app, "saveAs", "Farklı Kaydet…", Some("CmdOrCtrl+Shift+S"))?;
+  let print = item(app, "print", "Yazdır…", Some("CmdOrCtrl+P"))?;
   let close = item(app, "closeDoc", "Kapat", Some("CmdOrCtrl+W"))?;
   let quit = item(app, "quit", &format!("{name} Uygulamasından Çık"), Some("CmdOrCtrl+Q"))?;
   let recent = SubmenuBuilder::new(app, "Son Açılanlar").build()?;
@@ -68,6 +69,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
     .item(&close)
     .item(&save)
     .item(&save_as)
+    .separator()
+    .item(&print)
     .build()?;
 
   let edit_menu = SubmenuBuilder::new(app, "Düzen")

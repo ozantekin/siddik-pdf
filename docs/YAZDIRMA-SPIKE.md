@@ -1,6 +1,6 @@
 # Yazdırma — ön araştırma (spike) raporu
 
-Durum: **uygulanmadı, onayınızı bekliyor.** Kaynak kod incelemesi yapıldı; gerçek cihazda deneme yapılmadı (disk dolu olduğu için Rust derlemesi yapılamadı, aşağıda belirtildi).
+Durum: **uygulandı (onay: kullanıcı "Yazdırmaya geç" dedi).** Aşağıdaki yöntem birebir uygulandı: Dosya → Yazdır… / Ctrl-⌘+P, aralık seçimi, kâğıda sığdır/gerçek boyut, 300 DPI PNG, sayfa başına piksel sınırı 40 MP, yazdırmayı yasaklayan belgede kapalı. **Gerçek Mac/Windows yazıcı penceresi henüz elle denenmedi**; Chromium'un yazdırma çıktısı (PDF) ile düzen doğrulandı (otomatik test). Kaynak kod incelemesi yapıldı; gerçek cihazda deneme yapılmadı (disk dolu olduğu için Rust derlemesi yapılamadı, aşağıda belirtildi).
 
 ## Bulgular (Tauri 2.13.1 / wry 0.58.2 kaynak kodundan)
 - **macOS:** `Webview::print()` var; WKWebView'in yerel yazdırma penceresini açar (`printOperationWithPrintInfo`). Mac'in standart "PDF olarak kaydet" menüsü de gelir.

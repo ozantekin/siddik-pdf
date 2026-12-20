@@ -48,6 +48,7 @@ export async function runCommand(id: MenuId, src: "key" | "menu"): Promise<void>
     case "open": return openDialog();
     case "save": return hasDoc ? saveFile() : undefined;
     case "saveAs": return hasDoc ? saveFile(true) : undefined;
+    case "print": return hasDoc ? st.set({ printDialog: true }) : undefined;
     case "undo": return undoOrNative(() => undo(), "undo");
     case "redo": return undoOrNative(() => redo(), "redo");
     case "find": return hasDoc ? st.set({ searchOpen: true }) : undefined;

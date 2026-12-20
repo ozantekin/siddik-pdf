@@ -5,7 +5,7 @@ import { isMac } from "./platform/platform";
  * Biçim: "mod+shift+z". Özel tuş adları: plus, minus, equal, enter, backspace, delete.
  */
 export type CommandId =
-  | "open" | "save" | "saveAs" | "closeDoc" | "quit"
+  | "open" | "save" | "saveAs" | "print" | "closeDoc" | "quit"
   | "undo" | "redo" | "find" | "findNext" | "findPrev"
   | "zoomIn" | "zoomOut" | "fitWidth" | "commit";
 
@@ -19,6 +19,7 @@ export const SHORTCUTS: Record<CommandId, Binding> = {
   open: { keys: ["mod+o"] },
   save: { keys: ["mod+s"] },
   saveAs: { keys: ["mod+shift+s"] },
+  print: { keys: ["mod+p"] },
   closeDoc: { keys: [], mac: ["mod+w"] },
   quit: { keys: [], mac: ["mod+q"] },
   undo: { keys: ["mod+z"] },
