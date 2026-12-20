@@ -72,12 +72,17 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       # Universal (Apple Silicon + Intel), ad-hoc imzalı; Apple Developer hesabı/noterlik yok.
-      - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - run: npx tauri build --target universal-apple-darwin --bundles app
+      # Tauri'nin kendi dmg adımı CI'da Finder düzenini atlar; arka planlı/yerleşik dmg için dmgbuild (Finder gerektirmez).
+      - run: pip install dmgbuild
+      - run: |
+          mkdir -p dmg-out
+          scripts/dmg/make-dmg.sh "$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" dmg-out/app.dmg
       - name: Dosyaları adlandır ve doğrula
         run: |
           V="${GITHUB_REF_NAME#v}"
           mkdir out
-          SRC=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
+          SRC=dmg-out/app.dmg
           cp "$SRC" "out/SiddikPDF-$V-Mac.dmg"
           cp "$SRC" "out/SiddikPDF-Mac.dmg"
           hdiutil attach "out/SiddikPDF-Mac.dmg" -nobrowse -mountpoint /tmp/dmg

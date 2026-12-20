@@ -69,13 +69,17 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       # Universal (arm64 + x86_64) .dmg, ad-hoc imzalı (signingIdentity "-"); Apple Developer hesabı/noterlik yok.
-      - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - run: npx tauri build --target universal-apple-darwin --bundles app
+      - run: pip install dmgbuild
+      - run: |
+          mkdir -p dmg-out
+          scripts/dmg/make-dmg.sh "$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" dmg-out/app.dmg
       - name: İmza ve mimariyi doğrula
         run: |
           APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app 2>/dev/null | head -1 || true)
           if [ -n "$APP" ]; then codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier"; lipo -archs "$APP/Contents/MacOS/app"; fi
-          ls -la src-tauri/target/universal-apple-darwin/release/bundle/dmg/
+          ls -la dmg-out/
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: dmg-out/app.dmg
