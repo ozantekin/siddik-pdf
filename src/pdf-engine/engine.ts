@@ -18,12 +18,21 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
 
 import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
+import { detectLayout, mergeFragments, mergeParagraphs } from "./layout";
 export { EngineError };
 
 export interface EditResult {
   fontFallback?: boolean; // orijinal font istenmişti ama glif eksik
   overflow: boolean; // metin kutudan taştı, kutu aşağı büyüdü
   bottom: number;
+}
+
+/** Güvenle yeniden yazılamayan metin türleri: neden döndürür, düzenlenebiliyorsa undefined. */
+export function lockedReason(lines: TextLine[]): string | undefined {
+  if (lines.some((l) => l.vertical)) return "Dikey yazılmış metin düzenlenemez. Belgenin geri kalanı düzenlenebilir.";
+  if (lines.some((l) => /^Type3\b/.test(l.fontName))) return "Bu yazı resim gibi çizilmiş (Type3 yazı türü); düzenlenemez. Üzerine yeni metin kutusu ekleyebilirsiniz.";
+  if (lines.some((l) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(l.text))) return "Sağdan sola yazılan diller (Arapça, İbranice…) henüz düzenlenemez; yazı bozulmasın diye kilitli.";
+  return undefined;
 }
 
 export interface OpenInfo { pageCount: number; repaired: boolean; readOnly: boolean; canPrint: boolean }
@@ -216,15 +225,15 @@ export class PdfEngine {
     const st = this.page(pageIndex).toStructuredText("preserve-spans");
     const out: { block: number; line: TextLine }[] = [];
     let block = -1;
-    let cur: { text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect } | null = null;
+    let cur: { vertical: boolean; text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect } | null = null;
     const toRgb = (c: number[]): RGB =>
       c.length >= 3 ? [c[0], c[1], c[2]] : c.length === 1 ? [c[0], c[0], c[0]] : [0, 0, 0];
     st.walk({
       beginTextBlock: () => {
         block++;
       },
-      beginLine: (bbox) => {
-        cur = { text: "", x: 0, y: 0, font: null as unknown as mupdf.Font, size: 0, color: [0, 0, 0], bbox: [...bbox] as Rect };
+      beginLine: (bbox, wmode) => {
+        cur = { vertical: wmode === 1, text: "", x: 0, y: 0, font: null as unknown as mupdf.Font, size: 0, color: [0, 0, 0], bbox: [...bbox] as Rect };
       },
       onChar: (c, origin, font, size, _quad, color) => {
         if (!cur) return;
@@ -253,6 +262,7 @@ export class PdfEngine {
               color: cur.color,
               bold: m.bold,
               italic: m.italic,
+              vertical: cur.vertical || undefined,
             },
           });
         }
@@ -268,16 +278,21 @@ export class PdfEngine {
       if (!groups.has(block)) groups.set(block, []);
       groups.get(block)!.push(line);
     }
-    return [...groups.entries()].map(([b, lines]) => ({
-      id: `${pageIndex}:${b}`,
-      lines,
-      bbox: [
-        Math.min(...lines.map((l) => l.bbox[0])),
-        Math.min(...lines.map((l) => l.bbox[1])),
-        Math.max(...lines.map((l) => l.bbox[2])),
-        Math.max(...lines.map((l) => l.bbox[3])),
-      ] as Rect,
-    }));
+    const blocks = [...groups.entries()].map(([b, raw]) => {
+      const lines = mergeFragments(raw);
+      return {
+        id: `${pageIndex}:${b}`,
+        locked: lockedReason(lines),
+        lines,
+        bbox: [
+          Math.min(...lines.map((l) => l.bbox[0])),
+          Math.min(...lines.map((l) => l.bbox[1])),
+          Math.max(...lines.map((l) => l.bbox[2])),
+          Math.max(...lines.map((l) => l.bbox[3])),
+        ] as Rect,
+      };
+    });
+    return mergeParagraphs(blocks).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
   }
 
   pageText(pageIndex: number): string {
@@ -1128,13 +1143,13 @@ export class PdfEngine {
       const justify = st.align === "justify" && !l.last && ln.includes(" ");
       const dx = st.align === "center" ? (width - w) / 2 : st.align === "right" ? width - w : 0;
       if (justify) {
+        // Gerçek boşluk karakterleri korunur (kopyalama/arama bozulmasın); fazladan boşluk TJ ayarıyla dağıtılır.
         const words = ln.split(" ");
+        const spaceW = this.measure(font, " ", st.size, enc);
         const gap = (width - words.reduce((n, wd) => n + this.measure(font, wd, st.size, enc), 0)) / (words.length - 1);
-        let cx = x;
-        for (const wd of words) {
-          if (wd) ops += `BT /${fname} ${st.size} Tf ${tm(cx, py)} Tm <${hexOf(wd)}> Tj ET\n`;
-          cx += this.measure(font, wd, st.size, enc) + gap;
-        }
+        const adj = (-(gap - spaceW) / st.size) * 1000;
+        const parts = words.map((wd, k) => `<${hexOf(k < words.length - 1 ? wd + " " : wd)}>${k < words.length - 1 ? ` ${adj.toFixed(2)} ` : ""}`);
+        ops += `BT /${fname} ${st.size} Tf ${tm(x, py)} Tm [${parts.join("")}] TJ ET\n`;
       } else {
         ops += `BT /${fname} ${st.size} Tf ${tm(x + dx, py)} Tm <${hexOf(ln)}> Tj ET\n`;
       }
@@ -1172,6 +1187,8 @@ export class PdfEngine {
 
   /** Bir bloğun metnini değiştirir: eski metni siler (görsel/çizgi kalır), yenisini yazar. */
   async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, offset?: { dx: number; dy: number }): Promise<EditResult> {
+    const locked = lockedReason(block.lines);
+    if (locked) throw new EngineError("INVALID", locked);
     this.beforeMutation();
     try {
       let orig: OrigFont | null = null;
@@ -1207,6 +1224,11 @@ export class PdfEngine {
   }
 
   /** Orijinal satırdan varsayılan stil çıkarır. */
+  /** Blok için stil: ilk satırın yazı tipi + blokun gerçek hizası ve satır aralığı. */
+  styleOfBlock(block: TextBlock): TextStyle & { substituted: boolean } {
+    return { ...this.styleOf(block.lines[0]), ...detectLayout(block) };
+  }
+
   styleOf(line: TextLine): TextStyle & { substituted: boolean } {
     const m = matchFont(line.fontName, line.bold, line.italic);
     return { originalFont: line.fontName, fontKey: m.key, size: line.size, color: line.color, bold: m.bold, italic: m.italic, align: "left" as Align, lineHeight: 1.2, substituted: m.substituted };

@@ -13,8 +13,12 @@ export async function refreshHistory(): Promise<void> {
 
 export async function startEdit(page: number, block: TextBlock | null, at?: { x: number; y: number }): Promise<void> {
   if (useStore.getState().editing) await commitEdit();
+  if (block?.locked) {
+    set({ notice: { kind: "warn", text: block.locked }, selection: null });
+    return;
+  }
   if (block) {
-    const info = await engine.styleOf(block.lines[0]);
+    const info = await engine.styleOfBlock(block);
     const { substituted: _s, ...style } = info;
     set({
       styleTouched: false,

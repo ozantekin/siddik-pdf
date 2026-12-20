@@ -119,3 +119,4 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .dlg.tour { width: 440px; } .dlg.tour h3 { margin-top: 0; } .dlg.tour p { line-height: 1.5; }
 .dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0; } .dots span { width: 8px; height: 8px; border-radius: 50%; background: #ccc; } .dots span.on { background: #1a73e8; }
 #print-root { display: none; }
+.block.locked { outline: 1px dashed #c0392b; cursor: not-allowed; }

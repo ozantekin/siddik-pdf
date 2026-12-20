@@ -95,8 +95,8 @@ export function PageView({ index, width, height }: { index: number; width: numbe
           return (
             <div
               key={b.id}
-              className={"block" + (isSel ? " sel" : "")}
-              title="Seçmek için tıklayın, düzenlemek için çift tıklayın"
+              className={"block" + (isSel ? " sel" : "") + (b.locked ? " locked" : "")}
+              title={b.locked ?? "Seçmek için tıklayın, düzenlemek için çift tıklayın"}
               style={{ left: b.bbox[0] * zoom - 2, top: b.bbox[1] * zoom - 2, width: (b.bbox[2] - b.bbox[0]) * zoom + 4, height: (b.bbox[3] - b.bbox[1]) * zoom + 4 }}
               onClick={(e) => {
                 e.stopPropagation();

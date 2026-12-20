@@ -11,10 +11,13 @@ export interface TextLine {
   color: RGB;
   bold: boolean;
   italic: boolean;
+  vertical?: boolean;
 }
 
 export interface TextBlock {
   id: string;
+  /** Doluysa blok güvenle düzenlenemez; değer kullanıcıya gösterilecek Türkçe nedendir. */
+  locked?: string;
   bbox: Rect;
   lines: TextLine[];
 }
