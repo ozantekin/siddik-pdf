@@ -65,6 +65,29 @@ export function rotateSelected(dir: 1 | -1): Promise<void> {
   return transformSelected(dir === 1 ? [0, 1, -1, 0, cx + cy, cy - cx] : [0, -1, 1, 0, cx - cy, cx + cy]);
 }
 
+/** Seçili görseli merkezi etrafında `deg` derece (saat yönü) döndürür. */
+export function rotateSelectedBy(deg: number): Promise<void> {
+  const sel = useStore.getState().selection;
+  if (sel?.kind !== "image" || !Number.isFinite(deg) || deg === 0) return Promise.resolve();
+  const [x0, y0, x1, y1] = sel.bbox;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return transformSelected([c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy]);
+}
+
+export async function arrangeSelected(where: "front" | "back"): Promise<void> {
+  const sel = useStore.getState().selection;
+  if (sel?.kind !== "image") return;
+  try {
+    const o = await engine.arrangeImage(sel.page, sel.index, where);
+    bump();
+    select(sel.page, o);
+    await refreshHistory();
+  } catch (e) {
+    fail(e);
+  }
+}
+
 export async function deleteSelected(): Promise<void> {
   const sel = useStore.getState().selection;
   if (!sel || sel.kind === "markup") return;

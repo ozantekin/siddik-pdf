@@ -461,6 +461,21 @@ export class PdfEngine {
     }));
   }
 
+  /**
+   * Yalnızca hedef görseli kaldırır. Kırpma (redaction) kutuyla çalıştığı için üst üste binen DİĞER görseller de
+   * silinir; kaybolanlar aynı dönüşümle geri yerleştirilir (ör. arka plan görseli + logo).
+   */
+  private removeImageOnly(pageIndex: number, target: { bbox: Rect; ctm: Matrix6 }): void {
+    const before = this.walkImages(pageIndex);
+    this.removeImageRect(pageIndex, target.bbox);
+    const after = this.walkImages(pageIndex);
+    const same = (a: Matrix6, b: Matrix6) => a.every((v, i) => Math.abs(v - b[i]) < 0.01);
+    for (const b of before) {
+      if (same(b.ctm, target.ctm)) continue; // hedefin kendisi
+      if (!after.some((a) => same(a.ctm, b.ctm))) this.placeImage(pageIndex, b.img, b.ctm);
+    }
+  }
+
   private removeImageRect(pageIndex: number, bbox: Rect): void {
     const page = this.page(pageIndex);
     const a = page.createAnnotation("Redact");
@@ -472,7 +487,7 @@ export class PdfEngine {
    * Görseli yerleştirir. `ctm`, MuPDF stext'in görsel dönüşümü gibidir: görsel uzayı SOL ÜSTTEN başlar
    * (dik duran görsel = [w,0,0,+h,x,yÜst]). PDF'in alt-sol birim karesine çevrilir.
    */
-  private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6): void {
+  private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6, back = false): void {
     const doc = this.d();
     const page = this.page(pageIndex);
     const ref = doc.addImage(img);
@@ -492,13 +507,31 @@ export class PdfEngine {
     xo.put(name, ref);
     const stream = doc.addStream(`q ${m.map((n) => +n.toFixed(5)).join(" ")} cm /${name} Do Q`, {});
     const contents = pageObj.get("Contents");
-    if (contents.isArray()) contents.push(stream);
+    if (back) {
+      // Arka plana: yeni akış ilk sırada çizilir, mevcut içerik üstüne biner.
+      const arr = doc.newArray();
+      arr.push(stream);
+      if (contents.isArray()) for (let k = 0; k < contents.length; k++) arr.push(contents.get(k));
+      else if (!contents.isNull()) arr.push(contents);
+      pageObj.put("Contents", arr);
+    } else if (contents.isArray()) contents.push(stream);
     else {
       const arr = doc.newArray();
       if (!contents.isNull()) arr.push(contents);
       arr.push(stream);
       pageObj.put("Contents", arr);
     }
+  }
+
+  /** Görseli en öne ("front") veya en arkaya ("back") alır; konum/boyut değişmez. */
+  arrangeImage(pageIndex: number, index: number, where: "front" | "back"): ImageObj | null {
+    const found = this.walkImages(pageIndex)[index];
+    if (!found) return null;
+    this.beforeMutation();
+    this.removeImageOnly(pageIndex, found);
+    this.placeImage(pageIndex, found.img, found.ctm, where === "back");
+    const all = this.getImages(pageIndex);
+    return (where === "back" ? all[0] : all[all.length - 1]) ?? null;
   }
 
   /** Yeni görsel ekler (PNG/JPG). x,y: sol üst; w: genişlik (orantılı yükseklik). */
@@ -527,7 +560,7 @@ export class PdfEngine {
     const found = this.walkImages(pageIndex)[index];
     if (!found) return null;
     this.beforeMutation();
-    this.removeImageRect(pageIndex, found.bbox);
+    this.removeImageOnly(pageIndex, found);
     this.placeImage(pageIndex, found.img, mupdf.Matrix.concat(found.ctm, m) as Matrix6);
     const all = this.getImages(pageIndex);
     return all[all.length - 1] ?? null;
@@ -537,7 +570,7 @@ export class PdfEngine {
     const found = this.walkImages(pageIndex)[index];
     if (!found) return false;
     this.beforeMutation();
-    this.removeImageRect(pageIndex, found.bbox);
+    this.removeImageOnly(pageIndex, found);
     return true;
   }
 
@@ -552,7 +585,7 @@ export class PdfEngine {
       throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
     }
     this.beforeMutation();
-    this.removeImageRect(pageIndex, found.bbox);
+    this.removeImageOnly(pageIndex, found);
     const [x0, y0, x1, y1] = found.bbox;
     const bw = x1 - x0;
     const bh = y1 - y0;

@@ -39,3 +39,42 @@ describe("görsel yönü ve biçimleri", () => {
     expect(r2).toBeGreaterThan(200); expect(g2).toBeGreaterThan(200);
   });
 });
+
+describe("görsel ön/arka sıra ve serbest döndürme", () => {
+  const mk = () => { const e = new PdfEngine(loader); e.open(new Uint8Array(fs.readFileSync("tests/fixtures/standard14.pdf"))); return e; };
+  it("üst üste binen iki görselden biri taşınınca/silinince diğeri kaybolmaz", () => {
+    const logo = new Uint8Array(fs.readFileSync("tests/fixtures/logo.png"));
+    const e = mk();
+    e.addImage(0, logo, 60, 200, 300); // büyük "arka plan"
+    e.addImage(0, logo, 100, 220, 80); // üstteki küçük, tamamen içinde
+    expect(e.getImages(0).length).toBe(2);
+    const small = e.getImages(0).findIndex((i) => i.bbox[2] - i.bbox[0] < 100);
+    e.transformImage(0, small, [1, 0, 0, 1, 10, 0]);
+    expect(e.getImages(0).length).toBe(2); // büyük görsel hâlâ yerinde
+    const small2 = e.getImages(0).findIndex((i) => i.bbox[2] - i.bbox[0] < 100);
+    e.deleteImage(0, small2);
+    const left = e.getImages(0);
+    expect(left.length).toBe(1);
+    expect(left[0].bbox[2] - left[0].bbox[0]).toBeGreaterThan(250);
+  });
+  it("arkaya alınan görsel kaybolmaz, en önde/arkada sırası değişir", () => {
+    const logo = new Uint8Array(fs.readFileSync("tests/fixtures/logo.png"));
+    const e = mk();
+    e.addImage(0, logo, 60, 200, 300);
+    e.addImage(0, logo, 100, 220, 80);
+    const idx = e.getImages(0).findIndex((i) => i.bbox[2] - i.bbox[0] < 100);
+    const back = e.arrangeImage(0, idx, "back");
+    expect(back).not.toBeNull();
+    const all = e.getImages(0);
+    expect(all.length).toBe(2);
+    expect(all[0].bbox[2] - all[0].bbox[0]).toBeLessThan(100); // arkaya alınan çizim sırasında ilk
+  });
+  it("arrangeImage geri alınır", () => {
+    const e = mk();
+    e.addImage(0, new Uint8Array(fs.readFileSync("tests/fixtures/logo.png")), 60, 60, 100);
+    const n = e.getImages(0).length;
+    e.arrangeImage(0, 0, "back");
+    e.undo();
+    expect(e.getImages(0).length).toBe(n);
+  });
+});
