@@ -5,6 +5,18 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Eklendi (yazdırma, ilk açılış ve dayanıklılık)
+- Yazdırma: Dosya → Yazdır… (Ctrl/⌘+P), sayfa aralığı, kâğıda sığdır, 300 DPI. Belge sahibi yazdırmayı yasaklamışsa kapalı.
+- Karşılama ekranı ve 4 adımlık tanıtım (Yardım → Tanıtımı Tekrar Göster).
+- Görsel: panodan yapıştır, sürükle-bırak, telefon fotoğraflarının yönü (EXIF), WebP/HEIC için açıklayıcı mesaj.
+- Sayfaları Düzenle: çoğalt, Ctrl/⌘+A ile tümünü seç.
+- Düzenlemeye izin vermeyen belge salt okunur açılır; onarılarak açılan dosya şeritle bildirilir.
+- Kayıt hataları (dosya açık, disk dolu, izin yok, sürücü çıkarıldı) için anlaşılır mesajlar.
+
+### Düzeltildi (dayanıklılık)
+- Sayfa sırasını değiştirmek PDF'in ek dosyalarını siliyordu.
+- Takılan bir işlem artık programı kilitlemez; çalışmanız korunur.
+
 ### Düzeltildi
 - "Metni Düzenle" ile bazı belgelerde ö, ü, ı gibi Türkçe harfler kutucuğa (▯) dönüşüyordu; düzeltildi. Artık belgenin kendi yazı tipi bu harflerle birlikte doğru kullanılıyor.
 
