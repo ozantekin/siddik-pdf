@@ -128,6 +128,12 @@ pub fn install_location_ok() -> bool {
   true
 }
 
+/// Yalnızca debug derlemesi + SIDDIK_E2E_AUTOUPDATE: uçtan uca testte tıklamasız akış. Yayın derlemesinde her zaman false.
+#[tauri::command]
+pub fn e2e_auto() -> bool {
+  cfg!(debug_assertions) && std::env::var("SIDDIK_E2E_AUTOUPDATE").is_ok()
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

@@ -150,7 +150,8 @@ pub fn run() {
       update::update_download,
       update::update_install,
       update::restart_app,
-      update::install_location_ok
+      update::install_location_ok,
+      update::e2e_auto
     ]);
 
   // Pencere boyutu/konumu yalnızca macOS'ta hatırlanır (Windows davranışı değişmesin).

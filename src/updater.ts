@@ -43,6 +43,7 @@ export async function checkNow(manual: boolean): Promise<void> {
     if (!shouldNotify(info.version, mem0, Date.now(), manual)) return;
     const misplaced = !(await invoke<boolean>("install_location_ok"));
     set({ state: "available", info, misplaced });
+    if (await invoke<boolean>("e2e_auto")) { await updateNow(); await installAndRestart(); }
   } catch (e) {
     logWarn("guncelleme_denetimi_basarisiz", { hata: String(e).slice(0, 200) });
     if (manual) set({ state: "error", message: "Güncelleme denetlenemedi. Daha sonra tekrar denenecek." });
@@ -113,7 +114,7 @@ export function startUpdater(): () => void {
     localStorage.removeItem("siddik.update.pending");
     saveMemory({ lastRunVersion: cur });
     logInfo("acilis", { surum: cur });
-    if (shouldAutoCheck(getSettings().autoUpdateCheck, mem, Date.now())) timer = setTimeout(() => void checkNow(false), 10_000);
+    if (await invoke<boolean>("e2e_auto") || shouldAutoCheck(getSettings().autoUpdateCheck, mem, Date.now())) timer = setTimeout(() => void checkNow(false), 10_000);
   })();
   return () => timer && clearTimeout(timer);
 }

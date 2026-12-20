@@ -27,6 +27,9 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - if: runner.os == 'macOS'
         run: npx playwright test
+      # Üretim derlemesi + gerçek CSP: ihlal ve dış ağ isteği olmamalı
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:csp
       # Platformlar arası gidiş-dönüş: bu işletim sisteminde üretilen PDF'i yapıt olarak sakla.
       - if: runner.os == 'Windows'
         run: npx vitest run tests/roundtrip
