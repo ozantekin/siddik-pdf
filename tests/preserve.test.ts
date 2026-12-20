@@ -166,3 +166,37 @@ describe.skipIf(!hasQpdf)("qpdf --check", () => {
     } finally { fs.rmSync(f, { force: true }); }
   });
 });
+
+describe("böl ve birleştir", () => {
+  const eng = () => { const e = new PdfEngine(loader); e.open(fx("rich.pdf")); return e; };
+  it("her 2 sayfada böl: 2 parça (2+1 sayfa), metinler korunur", () => {
+    const parts = eng().splitEvery(2);
+    expect(parts.length).toBe(2);
+    const counts = parts.map((p) => mupdf.Document.openDocument(p, "application/pdf").countPages());
+    expect(counts).toEqual([2, 1]);
+    const last = new PdfEngine(loader); last.open(parts[1]);
+    expect(last.pageText(0)).toMatch(/Sonuç sayfas. 3/);
+  });
+  it("geçersiz N reddedilir", () => {
+    expect(() => eng().splitEvery(0)).toThrow(/1 veya daha büyük/);
+    expect(() => eng().splitEvery(1.5)).toThrow();
+  });
+  it("birleştir: sırayı izler, sayfa sayıları toplanır, açık belge değişmez", () => {
+    const e = eng();
+    const merged = e.mergePdfs([fx("standard14.pdf"), fx("rich.pdf"), fx("form.pdf")]);
+    const total = [fx("standard14.pdf"), fx("rich.pdf"), fx("form.pdf")].map((b) => mupdf.Document.openDocument(b, "application/pdf").countPages()).reduce((a, b) => a + b);
+    const re = new PdfEngine(loader); re.open(merged);
+    expect(re.pageCount()).toBe(total);
+    expect(re.pageText(1)).toMatch(/Gir.{1,3} sayfas. 1/); // standard14 tek sayfa → ikinci sayfa rich'in ilki
+    expect(e.canUndo()).toBe(false);
+    expect(e.pageCount()).toBe(3);
+  });
+  it("en az iki dosya; bozuk veya parolalı dosya anlaşılır hata verir", () => {
+    const e = eng();
+    expect(() => e.mergePdfs([fx("rich.pdf")])).toThrow(/en az iki/);
+    expect(() => e.mergePdfs([fx("rich.pdf"), new Uint8Array([1, 2, 3])])).toThrow(/2\. dosya geçerli bir PDF değil/);
+    const enc = mupdf.Document.openDocument(fx("rich.pdf"), "application/pdf") as mupdf.PDFDocument;
+    const locked = enc.saveToBuffer("encrypt=aes-256,user-password=abc,owner-password=abc").asUint8Array().slice();
+    expect(() => e.mergePdfs([fx("rich.pdf"), locked])).toThrow(/parola/);
+  });
+});

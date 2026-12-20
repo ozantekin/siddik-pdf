@@ -31,6 +31,7 @@ interface State {
   signatureDialog: boolean;
   stampDialog: boolean;
   protectDialog: boolean;
+  mergeDialog: boolean;
   ocrDialog: boolean;
   drawColor: RGB;
   drawWidth: number;
@@ -79,6 +80,7 @@ export const useStore = create<State>((set) => ({
   signatureDialog: false,
   stampDialog: false,
   protectDialog: false,
+  mergeDialog: false,
   ocrDialog: false,
   drawColor: [0.9, 0.1, 0.1],
   drawWidth: 3,

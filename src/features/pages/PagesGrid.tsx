@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, FilePlus2, FilePlus, Files, RotateCcw, RotateCw, Scissors, Trash2 } from "lucide-react";
 import { engine } from "../../engine-instance";
 import { useStore } from "../../store";
-import { deletePages, duplicatePages, extractToFile, insertBlank, insertFromPdf, parseRange, reorderPages, rotatePages } from "./ops";
+import { deletePages, duplicatePages, extractToFile, insertBlank, insertFromPdf, parseRange, splitToFiles, reorderPages, rotatePages } from "./ops";
 
 function Card({ index, w, h, selected, over, onClick, onDragStart, onDragOver, onDrop }: {
   index: number; w: number; h: number; selected: boolean; over: boolean;
@@ -43,6 +43,7 @@ export function PagesGrid() {
   const [sel, setSel] = useState<number[]>([]);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [range, setRange] = useState("");
+  const [splitN, setSplitN] = useState("");
   const last = useRef(0);
   useEffect(() => setSel((s) => s.filter((i) => i < sizes.length)), [sizes.length]);
   useEffect(() => {
@@ -88,6 +89,9 @@ export function PagesGrid() {
         <button onClick={() => void insertBlank(after)}><FilePlus size={15} />Boş sayfa ekle</button>
         <button onClick={() => void insertFromPdf(after)}><FilePlus2 size={15} />PDF'ten sayfa ekle</button>
         <button onClick={() => void insertFromPdf(sizes.length)}><Files size={15} />Birleştir (sona ekle)</button>
+        <button data-testid="merge-open" onClick={() => useStore.getState().set({ mergeDialog: true })}><Files size={15} />PDF'leri Birleştir…</button>
+        <input data-testid="split-n" type="number" min={1} max={sizes.length} placeholder="N" style={{ width: 52 }} value={splitN} onChange={(e) => setSplitN(e.target.value)} />
+        <button disabled={!(+splitN >= 1)} data-testid="split-go" onClick={() => void splitToFiles(+splitN)}><Scissors size={15} />Her N sayfada böl</button>
         <span className="sep" />
         <button disabled={none} onClick={() => void extractToFile(sorted)}><Scissors size={15} />Seçileni ayıkla</button>
         <input placeholder="Aralık: 1-3,5" value={range} onChange={(e) => setRange(e.target.value)} />

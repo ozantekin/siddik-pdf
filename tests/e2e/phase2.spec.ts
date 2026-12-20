@@ -45,7 +45,7 @@ test("sayfalar: döndür, sürükle-sırala, sil, boş sayfa, birleştir", async
   await page.getByRole("button", { name: "Sil" }).click();
   await expect(cards).toHaveCount(3);
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /Birleştir/ }).click();
+  await page.getByRole("button", { name: /Birleştir \(sona ekle\)/ }).click();
   (await chooser).setFiles("tests/fixtures/subset-tr.pdf");
   await expect(cards).toHaveCount(4);
   await page.keyboard.press("ControlOrMeta+z");
@@ -95,4 +95,15 @@ test("görsel: panodan yapıştır ve sürükle-bırak ile eklenir (EXIF'li foto
   }, png);
   await expect(page.getByRole("button", { name: "Geri Al" }).or(page.getByTitle("Geri Al"))).toBeEnabled();
   await expect(page.getByTestId("imgbox")).toBeVisible();
+});
+
+test("sayfalar: PDF'leri Birleştir penceresi açılır; iki dosya olmadan düğme kapalı; Her N sayfada böl düğmesi N ister", async ({ page }) => {
+  await load(page, "standard14.pdf");
+  await page.getByRole("button", { name: /Sayfaları Düzenle/ }).click();
+  await expect(page.getByTestId("split-go")).toBeDisabled();
+  await page.getByTestId("split-n").fill("2");
+  await expect(page.getByTestId("split-go")).toBeEnabled();
+  await page.getByTestId("merge-open").click();
+  await expect(page.getByRole("dialog", { name: "PDF'leri Birleştir" })).toBeVisible();
+  await expect(page.getByTestId("merge-go")).toBeDisabled();
 });

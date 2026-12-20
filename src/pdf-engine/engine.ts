@@ -400,6 +400,32 @@ export class PdfEngine {
     return this.afterPageOp();
   }
 
+  /** Belgeyi her `n` sayfada bir parçaya böler; her parça ayrı PDF'tir (belge değişmez). */
+  splitEvery(n: number): Uint8Array[] {
+    if (!Number.isInteger(n) || n < 1) throw new EngineError("INVALID", "Parça başına sayfa sayısı 1 veya daha büyük olmalı.");
+    const total = this.pageCount();
+    const out: Uint8Array[] = [];
+    for (let a = 0; a < total; a += n) out.push(this.extractPages(Array.from({ length: Math.min(n, total - a) }, (_, k) => a + k)));
+    return out;
+  }
+
+  /** Birkaç PDF'i verilen sırayla yeni tek PDF'te birleştirir (açık belgeye dokunmaz). */
+  mergePdfs(files: Uint8Array[]): Uint8Array {
+    if (files.length < 2) throw new EngineError("INVALID", "Birleştirmek için en az iki dosya gerekir.");
+    const out = new mupdf.PDFDocument();
+    for (const [i, data] of files.entries()) {
+      let src: mupdf.PDFDocument;
+      try {
+        src = mupdf.Document.openDocument(data, "application/pdf") as mupdf.PDFDocument;
+      } catch {
+        throw new EngineError("INVALID", `${i + 1}. dosya geçerli bir PDF değil.`);
+      }
+      if (src.needsPassword()) throw new EngineError("PASSWORD", `${i + 1}. dosya parola ile korunuyor; önce parolasını kaldırın.`);
+      for (let p = 0; p < src.countPages(); p++) out.graftPage(-1, src, p);
+    }
+    return out.saveToBuffer("garbage=2,compress").asUint8Array().slice();
+  }
+
   /** Seçili sayfaların kopyasını, seçimin son sayfasından hemen sonra ekler. */
   duplicatePages(indices: number[]): { sizes: { width: number; height: number }[] } {
     const idx = [...new Set(indices)].sort((a, b) => a - b);

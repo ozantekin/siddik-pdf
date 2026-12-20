@@ -51,3 +51,21 @@ export async function extractToFile(indices: number[]): Promise<void> {
     fail(e);
   }
 }
+
+/** Belgeyi her n sayfada böler; her parça için kaydetme penceresi açılır (iptal edilirse durur). */
+export async function splitToFiles(n: number): Promise<number> {
+  try {
+    const parts = await engine.splitEvery(n);
+    const base = (useStore.getState().fileName ?? "belge.pdf").replace(/\.pdf$/i, "");
+    const fs = await getFs();
+    let saved = 0;
+    for (const [i, data] of parts.entries()) {
+      if (!(await fs.saveAsDialog(`${base}-bolum-${i + 1}.pdf`, data))) break;
+      saved++;
+    }
+    return saved;
+  } catch (e) {
+    fail(e);
+    return 0;
+  }
+}
