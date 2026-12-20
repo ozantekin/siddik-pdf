@@ -18,3 +18,8 @@
 | @tesseract.js-data/tur | 1.x | MIT (paket) / Apache-2.0 (tessdata_best verisi) | Türkçe eğitimli veri, `4.0.0_best_int` (≈2 MB), public/ocr/lang |
 
 Dosyalar `npm install` sonrasında `scripts/copy-ocr.mjs` ile `public/ocr/` altına kopyalanır (git'e girmez) ve uygulamayla birlikte paketlenir; çalışma anında ağ erişimi gerekmez.
+
+## macOS (yalnızca macOS derlemesi)
+| Bileşen | Sürüm | Lisans | Not |
+|---|---|---|---|
+| tauri-plugin-window-state | 2.x | MIT / Apache-2.0 | Pencere boyutu/konumunu saklar (yalnızca macOS'ta etkin) |

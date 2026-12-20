@@ -17,8 +17,24 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=chromium
+      # Windows: Chromium (WebView2). macOS: Chromium + WebKit (WKWebView'e en yakın motor).
+      - if: runner.os == 'Windows'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: npx playwright test --project=chromium
+      - if: runner.os == 'macOS'
+        run: npx playwright install --with-deps chromium webkit
+      - if: runner.os == 'macOS'
+        run: npx playwright test
+      # Platformlar arası gidiş-dönüş: bu işletim sisteminde üretilen PDF'i yapıt olarak sakla.
+      - if: runner.os == 'Windows'
+        run: npx vitest run tests/roundtrip
+        env: { ROUNDTRIP_WRITE: windows }
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: roundtrip-windows
+          path: tests/fixtures/roundtrip-windows.pdf
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -46,3 +62,31 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: src-tauri/target/release/bundle/nsis/*.exe
+  macos-dmg:
+    needs: test
+    runs-on: macos-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      # Universal (arm64 + x86_64) .dmg, ad-hoc imzalı (signingIdentity "-"); Apple Developer hesabı/noterlik yok.
+      - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - name: İmza ve mimariyi doğrula
+        run: |
+          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app 2>/dev/null | head -1 || true)
+          if [ -n "$APP" ]; then codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier"; lipo -archs "$APP/Contents/MacOS/app"; fi
+          ls -la src-tauri/target/universal-apple-darwin/release/bundle/dmg/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
