@@ -17,6 +17,9 @@ jobs:
       - run: npm ci
       # Lisans bildirimleri üretilir; izin listesi dışı lisans varsa burada kırmızı olur.
       - run: npm run notices
+      - name: qpdf (yalnızca testlerde dosya doğrulaması için; uygulamaya girmez)
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y qpdf
       - run: npm test
       # Windows: Chromium (WebView2). macOS: Chromium + WebKit (WKWebView'e en yakın motor).
       - if: runner.os == 'Windows'

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { FilePlus2, FilePlus, Files, RotateCcw, RotateCw, Scissors, Trash2 } from "lucide-react";
+import { Copy, FilePlus2, FilePlus, Files, RotateCcw, RotateCw, Scissors, Trash2 } from "lucide-react";
 import { engine } from "../../engine-instance";
 import { useStore } from "../../store";
-import { deletePages, extractToFile, insertBlank, insertFromPdf, parseRange, reorderPages, rotatePages } from "./ops";
+import { deletePages, duplicatePages, extractToFile, insertBlank, insertFromPdf, parseRange, reorderPages, rotatePages } from "./ops";
 
 function Card({ index, w, h, selected, over, onClick, onDragStart, onDragOver, onDrop }: {
   index: number; w: number; h: number; selected: boolean; over: boolean;
@@ -45,6 +45,15 @@ export function PagesGrid() {
   const [range, setRange] = useState("");
   const last = useRef(0);
   useEffect(() => setSel((s) => s.filter((i) => i < sizes.length)), [sizes.length]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && tag !== "INPUT") { e.preventDefault(); setSel(Array.from({ length: sizes.length }, (_, i) => i)); }
+      if (e.key === "Escape") setSel([]);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sizes.length]);
 
   const click = (i: number, e: React.MouseEvent) => {
     if (e.shiftKey) {
@@ -74,6 +83,7 @@ export function PagesGrid() {
         <button disabled={none} onClick={() => void rotatePages(sorted, -90)}><RotateCcw size={15} />Sola</button>
         <button disabled={none} onClick={() => void rotatePages(sorted, 90)}><RotateCw size={15} />Sağa</button>
         <button disabled={none || sorted.length >= sizes.length} onClick={() => void deletePages(sorted).then(() => setSel([]))}><Trash2 size={15} />Sil</button>
+        <button disabled={none} onClick={() => void duplicatePages(sorted).then(() => setSel(sorted.map((_, k) => sorted[sorted.length - 1] + 1 + k)))}><Copy size={15} />Çoğalt</button>
         <span className="sep" />
         <button onClick={() => void insertBlank(after)}><FilePlus size={15} />Boş sayfa ekle</button>
         <button onClick={() => void insertFromPdf(after)}><FilePlus2 size={15} />PDF'ten sayfa ekle</button>

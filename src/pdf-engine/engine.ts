@@ -352,7 +352,11 @@ export class PdfEngine {
     const n = this.pageCount();
     if (order.length !== n || new Set(order).size !== n) throw new EngineError("INVALID", "Geçersiz sayfa sırası.");
     this.beforeMutation();
-    this.d().rearrangePages(order);
+    // rearrangePages ek dosyaları (Names ağacı) kaybettiriyor; sayfa nesnelerini silip yeni sırayla ekleyerek aynı sonuç alınır.
+    const doc = this.d();
+    const refs = order.map((i) => doc.findPage(i));
+    for (let i = n - 1; i >= 0; i--) doc.deletePage(i);
+    refs.forEach((r, k) => doc.insertPage(k, r));
     return this.afterPageOp();
   }
 
@@ -378,6 +382,13 @@ export class PdfEngine {
     const doc = this.d();
     pages.forEach((p, k) => doc.graftPage(at + k, src, p));
     return this.afterPageOp();
+  }
+
+  /** Seçili sayfaların kopyasını, seçimin son sayfasından hemen sonra ekler. */
+  duplicatePages(indices: number[]): { sizes: { width: number; height: number }[] } {
+    const idx = [...new Set(indices)].sort((a, b) => a - b);
+    if (!idx.length) throw new EngineError("INVALID", "Sayfa seçilmedi.");
+    return this.insertPagesFrom(this.extractPages(idx), idx[idx.length - 1] + 1);
   }
 
   /** Seçili sayfaları yeni bir PDF olarak döndürür (belge değişmez). */

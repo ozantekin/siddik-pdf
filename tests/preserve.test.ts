@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import * as mupdf from "mupdf";
+import { execFileSync, spawnSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
 import { PdfEngine } from "../src/pdf-engine/engine";
 
 const loader = async (f: string) => new Uint8Array(fs.readFileSync(`src/pdf-engine/fonts/${f}`));
@@ -120,5 +123,46 @@ describe("açılamayan dosyalar", () => {
     const info = e.open(new Uint8Array(Buffer.from(text, "latin1")));
     expect(info.repaired).toBe(true);
     expect(info.pageCount).toBe(3);
+  });
+});
+
+describe("sayfa işlemleri sonrası korunum", () => {
+  it("çoğalt + sırala + sil: yer imleri/bağlantılar/meta/ek dosya kalır, sayfa sayısı doğru", () => {
+    const e = new PdfEngine(loader);
+    e.open(fx("rich.pdf"));
+    e.duplicatePages([1]);
+    expect(e.pageText(2)).toBe(e.pageText(1));
+    e.reorderPages([3, 0, 1, 2]);
+    e.deletePages([0]);
+    const inv = inventory(e.save());
+    expect(inv.pages).toBe(3);
+    expect(inv.meta).toEqual(before0.meta);
+    expect(inv.files).toEqual(["ek.txt"]);
+    expect(inv.outline.length).toBeGreaterThan(0);
+  });
+  it("geri alma çoğaltmayı geri verir", () => {
+    const e = new PdfEngine(loader);
+    e.open(fx("rich.pdf"));
+    e.duplicatePages([0, 1]);
+    expect(e.pageCount()).toBe(5);
+    e.undo();
+    expect(e.pageCount()).toBe(3);
+  });
+});
+const before0 = inventory(fx("rich.pdf"));
+
+// qpdf kuruluysa (CI'da kurulur) kaydedilen dosyanın yapısal olarak sağlam olduğunu doğrular.
+const hasQpdf = spawnSync("qpdf", ["--version"]).status === 0;
+describe.skipIf(!hasQpdf)("qpdf --check", () => {
+  it("düzenlenmiş ve sayfa işlemi görmüş dosyalar geçerli", async () => {
+    const e = await editedRich();
+    e.duplicatePages([0]);
+    e.rotatePages([1], 90);
+    const f = path.join(os.tmpdir(), `siddik-qpdf-${process.pid}.pdf`);
+    fs.writeFileSync(f, e.save());
+    try {
+      const out = execFileSync("qpdf", ["--check", f], { encoding: "utf8" });
+      expect(out).toMatch(/No syntax or stream encoding errors/);
+    } finally { fs.rmSync(f, { force: true }); }
   });
 });

@@ -30,6 +30,7 @@ async function run(f: () => Promise<{ sizes: { width: number; height: number }[]
 export const rotatePages = (i: number[], deg: 90 | -90 | 180) => run(async () => engine.rotatePages(i, deg));
 export const deletePages = (i: number[]) => run(async () => engine.deletePages(i));
 export const reorderPages = (order: number[]) => run(async () => engine.reorderPages(order));
+export const duplicatePages = (i: number[]) => run(async () => engine.duplicatePages(i));
 export const insertBlank = (at: number) => run(async () => engine.insertBlankPage(at));
 
 /** Başka bir PDF'ten sayfa ekle (merge=true ise sona, tüm sayfalar). */
