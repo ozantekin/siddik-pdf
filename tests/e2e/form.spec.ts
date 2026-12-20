@@ -20,9 +20,9 @@ test("form: Türkçe yaz, işaretle, seç, geri al", async ({ page }) => {
   await page.getByRole("button", { name: "Görüntüle" }).click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: "tests/out/form-view.png" });
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await page.getByRole("button", { name: "Formu Doldur" }).click();
   await expect(page.getByTestId("f-onay")).not.toBeChecked();
   await expect(page.getByTestId("f-adsoyad")).toHaveValue("");

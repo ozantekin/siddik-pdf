@@ -19,11 +19,11 @@ test("yapışkan not: ekle, simgeden düzenle, sil, geri al", async ({ page }) =
   await page.getByTestId("note").click();
   await expect(page.getByTestId("notetext")).toHaveValue("Şükrü'ye sor: İğdır");
   await page.getByTestId("notetext").fill("Güncel ç");
-  await page.getByTestId("notetext").press("Control+Enter");
+  await page.getByTestId("notetext").press("ControlOrMeta+Enter");
   await expect(page.getByTestId("note")).toHaveAttribute("title", "Güncel ç");
   await page.getByTestId("note").click();
   await page.getByTestId("notedel").click();
   await expect(page.getByTestId("note")).toHaveCount(0);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByTestId("note")).toHaveCount(1);
 });

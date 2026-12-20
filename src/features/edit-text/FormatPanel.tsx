@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../../shortcuts";
 import { t } from "../../i18n";
 import { useStore } from "../../store";
 import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
@@ -19,9 +20,9 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. Ctrl+Enter ile kaydedin.</p></> : mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
       {mode === "draw" || mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !editing ? (
-        <p className="hint">{t("format.hint")}</p>
+        <p className="hint">{t("format.hint", { commit: shortcutLabel("commit") })}</p>
       ) : (
         <>
           <label>{t("format.font")}
@@ -52,7 +53,7 @@ export function FormatPanel() {
           <label>{t("format.lineHeight")}
             <input type="number" min={0.8} max={3} step={0.1} value={editing.style.lineHeight} onChange={(e) => up({ lineHeight: +e.target.value || 1.2 })} />
           </label>
-          <button className="primary" onClick={() => void commitEdit()}>Uygula (Ctrl+Enter)</button>
+          <button className="primary" onClick={() => void commitEdit()}>Uygula ({shortcutLabel("commit")})</button>
         </>
       )}
       {notice && <p className={"notice " + notice.kind}>{notice.text}</p>}

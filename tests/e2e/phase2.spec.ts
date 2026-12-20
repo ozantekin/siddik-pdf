@@ -21,7 +21,7 @@ test("görsel: seç, ok ile taşı, sil, geri al, ekle", async ({ page }) => {
   await expect.poll(pos).not.toBe(before);
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("imgbox")).toHaveCount(0);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByTestId("imgbox")).toHaveCount(1);
 
   const chooser = page.waitForEvent("filechooser");
@@ -48,7 +48,7 @@ test("sayfalar: döndür, sürükle-sırala, sil, boş sayfa, birleştir", async
   await page.getByRole("button", { name: /Birleştir/ }).click();
   (await chooser).setFiles("tests/fixtures/subset-tr.pdf");
   await expect(cards).toHaveCount(4);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(cards).toHaveCount(3);
 });
 

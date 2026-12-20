@@ -27,7 +27,7 @@ test("sıkıştır: tahmin gösterir, uygular, geri alınır; görselsiz belgede
   await expect(page.getByTestId("est")).toContainText("küçülme", { timeout: 30000 });
   await page.getByTestId("compress-apply").click();
   await expect(page.getByText(/Sıkıştırıldı:/)).toBeVisible({ timeout: 30000 });
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await load("duz.pdf", [...fs.readFileSync("tests/fixtures/subset-tr.pdf")]);
   await page.getByTestId("compressbtn").click();
   await expect(page.getByTestId("est")).toContainText("küçültülebilecek görsel yok", { timeout: 30000 });

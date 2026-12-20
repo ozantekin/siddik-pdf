@@ -14,12 +14,14 @@ import { PagesGrid } from "./features/pages/PagesGrid";
 import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
 import { cancelEdit, commitEdit } from "./features/edit-text/actions";
-import { confirmDiscard, loadFile, openDialog, openLaunchFile, openRecent, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
+import { confirmDiscard, openDialog, openRecent, startOpenFiles, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
 import { loadRecent } from "./platform/fs";
+import { installCloseGuard } from "./platform/window";
+import { baseName } from "./platform/platform";
+import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
 import "./app.css";
 
-const isMac = navigator.platform.toLowerCase().includes("mac");
-const MOD = isMac ? "⌘" : "Ctrl+";
+const K = (id: CommandId) => shortcutLabel(id);
 
 function fit(kind: "width" | "page") {
   const { sizes, currentPage, set } = useStore.getState();
@@ -33,7 +35,7 @@ const zoomBy = (f: number) => useStore.getState().set({ zoom: Math.min(5, Math.m
 
 const recentItems = (): [string, string, () => void][] => {
   const list = loadRecent();
-  return list.length ? list.map((p) => [p.split(/[\\/]/).pop() ?? p, "", () => void openRecent(p)]) : [[t("noRecent"), "", () => {}]];
+  return list.length ? list.map((p) => [baseName(p), "", () => void openRecent(p)]) : [[t("noRecent"), "", () => {}]];
 };
 
 function Menu({ label, items }: { label: string; items: ([string, string, () => void] | "-")[] }) {
@@ -58,7 +60,9 @@ export default function App() {
 
   useEffect(() => {
     startAutosave();
-    void openLaunchFile();
+    let offOpen = () => {}, offClose = () => {}, dead = false;
+    void startOpenFiles().then((f) => { if (dead) f(); else offOpen = f; });
+    void installCloseGuard(() => useStore.getState().dirty, confirmDiscard).then((f) => { if (dead) f(); else offClose = f; });
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
@@ -71,23 +75,26 @@ export default function App() {
         if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void deleteSelected(); return; }
         if (arrows[e.key]) { e.preventDefault(); const [dx, dy] = arrows[e.key]; void (st.selection.kind === "image" ? nudgeSelected(dx, dy) : nudgeText(dx, dy)); return; }
       }
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-      const k = e.key.toLowerCase();
+      const cmd = commandFor(e);
+      if (!cmd) return;
       const run = (f: () => void) => { e.preventDefault(); f(); };
-      if (k === "o") run(() => void openDialog());
-      else if (k === "s") run(() => void saveFile(e.shiftKey));
-      else if (k === "z") run(() => void (e.shiftKey ? redo() : undo()));
-      else if (k === "y") run(() => void redo());
-      else if (k === "f") run(() => set({ searchOpen: true }));
-      else if (k === "=" || k === "+") run(() => zoomBy(1.2));
-      else if (k === "-") run(() => zoomBy(1 / 1.2));
-      else if (k === "0") run(() => fit("width"));
+      switch (cmd) {
+        case "open": run(() => void openDialog()); break;
+        case "save": run(() => void saveFile()); break;
+        case "saveAs": run(() => void saveFile(true)); break;
+        case "undo": if (!typing) run(() => void undo()); break;
+        case "redo": if (!typing) run(() => void redo()); break;
+        case "find": run(() => set({ searchOpen: true })); break;
+        case "findNext": run(() => stepHit(1)); break;
+        case "findPrev": run(() => stepHit(-1)); break;
+        case "zoomIn": run(() => zoomBy(1.2)); break;
+        case "zoomOut": run(() => zoomBy(1 / 1.2)); break;
+        case "fitWidth": run(() => fit("width")); break;
+        default: break;
+      }
     };
-    const onUnload = (e: BeforeUnloadEvent) => { if (useStore.getState().dirty) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("beforeunload", onUnload);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onUnload); };
+    return () => { dead = true; offOpen(); offClose(); window.removeEventListener("keydown", onKey); };
   }, [set]);
 
   const setMode = async (mode: Mode) => {
@@ -108,9 +115,10 @@ export default function App() {
       className="app"
       onDragOver={(e) => e.preventDefault()}
       onDrop={async (e) => {
+        // Tarayıcı modu (geliştirme/test). Tauri'de sürükle-bırak platform/fs.tauri.ts içindeki olaydan gelir.
         e.preventDefault();
         const f = e.dataTransfer.files[0];
-        if (f && f.name.toLowerCase().endsWith(".pdf") && confirmDiscard()) await loadFile({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+        if (f && /\.pdf$/i.test(f.name) && (await confirmDiscard())) await (await import("./file-ops")).loadFile({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
       }}
     >
       <SignatureDialog />
@@ -122,9 +130,9 @@ export default function App() {
       <header>
         <div className="menubar">
           <strong>{t("app")}</strong>
-          <Menu label={t("menu.file")} items={[[t("open"), MOD + "O", () => void openDialog()], [t("save"), MOD + "S", () => void saveFile()], [t("saveAs"), "⇧" + MOD + "S", () => void saveFile(true)], "-", ...recentItems()]} />
-          <Menu label={t("menu.edit")} items={[[t("undo"), MOD + "Z", () => void undo()], [t("redo"), MOD + "Y", () => void redo()], "-", [t("find"), MOD + "F", () => set({ searchOpen: true })]]} />
-          <Menu label={t("menu.view")} items={[[t("zoomIn"), MOD + "+", () => zoomBy(1.2)], [t("zoomOut"), MOD + "-", () => zoomBy(1 / 1.2)], [t("fitWidth"), MOD + "0", () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
+          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems()]} />
+          <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
+          <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>
         </div>
         <div className="toolbar">

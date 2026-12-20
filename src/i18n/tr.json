@@ -19,7 +19,9 @@
   "unsaved": "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacak. Devam edilsin mi?",
   "recover": "Bu dosyanın kurtarılmış (kaydedilmemiş) bir sürümü bulundu. Açılsın mı?",
   "saved": "Kaydedildi.",
+  "dlg": { "save": "Kaydet", "dontSave": "Kaydetme", "cancel": "Vazgeç", "yes": "Evet", "no": "Hayır", "unsavedText": "Bu belgede kaydedilmemiş değişiklikler var. Kapatmadan önce kaydetmek ister misiniz?" },
+  "onlyFirst": "Birden fazla dosya seçildi; uygulama tek belgeyle çalıştığı için yalnızca ilki açıldı.",
   "searchPlaceholder": "Belgede ara", "noResults": "Sonuç yok",
   "page": "Sayfa", "of": "/",
-  "format": { "title": "Biçim", "font": "Font", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Düzenlemek için bir metin bloğuna tıklayın. Uygulamak için Ctrl+Enter, iptal için Esc." }
+  "format": { "title": "Biçim", "font": "Font", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Düzenlemek için bir metin bloğuna tıklayın. Uygulamak için {commit}, iptal için Esc." }
 }

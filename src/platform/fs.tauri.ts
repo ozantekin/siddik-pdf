@@ -1,9 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, copyFile, exists, mkdir, readFile, remove, rename, writeFile } from "@tauri-apps/plugin-fs";
 import { loadRecent, storeRecent, type FileSystem } from "./fs";
+import { baseName as base, pickPdfs } from "./platform";
 
-const baseName = (p: string) => p.split(/[\\/]/).pop() ?? "belge.pdf";
+const baseName = (p: string) => base(p) || "belge.pdf";
+/** Kullanıcının seçtiği yola izin ver (genel fs kapsamı yalnızca AppData). */
+const grant = (path: string) => invoke("grant_path", { path });
 const AD = { baseDir: BaseDirectory.AppData };
 
 async function ensureDir(dir: string) {
@@ -14,12 +19,14 @@ export const tauriFs: FileSystem = {
   async openDialog() {
     const p = await open({ multiple: false, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!p || Array.isArray(p)) return null;
+    await grant(p);
     return { name: baseName(p), path: p, data: await readFile(p) };
   },
 
   async openImageDialog() {
     const p = await open({ multiple: false, filters: [{ name: "Görsel", extensions: ["png", "jpg", "jpeg"] }] });
     if (!p || Array.isArray(p)) return null;
+    await grant(p);
     return { name: baseName(p), path: p, data: await readFile(p) };
   },
 
@@ -30,6 +37,7 @@ export const tauriFs: FileSystem = {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       await copyFile(path, `backups/${stamp}_${baseName(path)}`, { fromPathBaseDir: undefined, toPathBaseDir: BaseDirectory.AppData });
     }
+    await grant(path);
     const tmp = `${path}.siddik-tmp`;
     await writeFile(tmp, data);
     await rename(tmp, path);
@@ -38,15 +46,27 @@ export const tauriFs: FileSystem = {
   async saveAsDialog(suggested, data) {
     const p = await saveDialog({ defaultPath: suggested, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!p) return null;
+    await grant(p);
     await writeFile(p, data);
     return p;
   },
 
   async openPath(path) {
+    await grant(path);
     return { name: baseName(path), path, data: await readFile(path) };
   },
-  async launchFile() {
-    return await invoke<string | null>("launch_file");
+  async takeLaunchFiles() {
+    return pickPdfs(await invoke<string[]>("take_launch_files"));
+  },
+  async onOpenFiles(cb) {
+    const offs: (() => void)[] = [];
+    // Finder / Dock / ikinci örnek: Rust kuyruğa koyar ve "open-files" yayar.
+    offs.push(await listen("open-files", async () => cb(pickPdfs(await invoke<string[]>("take_launch_files")))));
+    // Pencereye sürükle-bırak (Tauri'de HTML onDrop dosya vermez).
+    offs.push(await getCurrentWebview().onDragDropEvent((e) => {
+      if (e.payload.type === "drop") { const l = pickPdfs(e.payload.paths); if (l.length) cb(l); }
+    }));
+    return () => offs.forEach((f) => f());
   },
   readRecent: loadRecent,
   pushRecent: storeRecent,

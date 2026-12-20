@@ -28,7 +28,7 @@ test("vurgula: metin üzerinde sürükle, renk seç, seç ve sil, geri al", asyn
   await page.getByTestId("mark").first().click();
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("mark")).toHaveCount(0);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByTestId("mark").first()).toBeVisible();
 });
 
@@ -52,7 +52,7 @@ test("imza: çiz, kaydet, yerleştir, seçili görsel olarak taşınabilir", asy
   await expect(page.getByText("Boyut:")).toBeVisible();
   await page.screenshot({ path: "tests/out/signature.png" });
   await page.keyboard.press("Shift+ArrowRight");
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByTestId("imgbox")).toHaveCount(0);
 });

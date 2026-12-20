@@ -27,8 +27,8 @@ test("serbest çizim: çiz, renk/kalınlık, silgiyle sil, geri al", async ({ pa
   await page.getByTestId("tool-erase").click();
   await page.mouse.click(x0 + 90, y0 + 90);
   await expect(layer).toHaveAttribute("data-count", "1");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(layer).toHaveAttribute("data-count", "2");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(layer).toHaveAttribute("data-count", "1");
 });

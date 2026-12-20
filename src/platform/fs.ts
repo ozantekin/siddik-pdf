@@ -1,3 +1,4 @@
+import { uniquePaths } from "./platform";
 export interface OpenedFile {
   name: string;
   path?: string; // Tauri'de gerçek yol; tarayıcıda yok
@@ -10,7 +11,10 @@ export interface FileSystem {
   save(path: string, data: Uint8Array, opts: { backup: boolean }): Promise<void>;
   saveAsDialog(suggested: string, data: Uint8Array): Promise<string | null>;
   openPath(path: string): Promise<OpenedFile>;
-  launchFile(): Promise<string | null>;
+  /** Başlangıçta (argv / Finder) gelen PDF yolları; çağrı kuyruğu boşaltır. */
+  takeLaunchFiles(): Promise<string[]>;
+  /** Uygulama çalışırken Finder/sürükle-bırak ile gelen dosyalar. Dönen işlev dinlemeyi bırakır. */
+  onOpenFiles(cb: (paths: string[]) => void): Promise<() => void>;
   readRecent(): string[];
   pushRecent(path: string): void;
   writeRecovery(name: string, data: Uint8Array): Promise<void>;
@@ -27,12 +31,12 @@ export async function getFs(): Promise<FileSystem> {
 
 export function loadRecent(): string[] {
   try {
-    return JSON.parse(localStorage.getItem("recent") ?? "[]") as string[];
+    return uniquePaths(JSON.parse(localStorage.getItem("recent") ?? "[]") as string[]);
   } catch {
     return [];
   }
 }
 export function storeRecent(path: string): void {
-  const list = [path, ...loadRecent().filter((p) => p !== path)].slice(0, 10);
+  const list = uniquePaths([path, ...loadRecent()]).slice(0, 10);
   localStorage.setItem("recent", JSON.stringify(list));
 }

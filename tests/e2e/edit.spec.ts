@@ -13,13 +13,13 @@ test("aç → düzenle → geri al → yinele → kaydet → yeniden aç", async
   await page.locator(".block").nth(1).dblclick();
   const ed = page.locator("textarea.editor");
   await ed.fill("Düzenlendi: çğıİöşü ÇĞIİÖŞÜ");
-  await ed.press("Control+Enter");
+  await ed.press("ControlOrMeta+Enter");
   await expect(page.locator(".title")).toContainText("•");
 
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await page.waitForTimeout(1500);
   await expect(page.getByTitle("Yinele")).toBeEnabled();
-  await page.keyboard.press("Control+y");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
   await expect(page.getByTitle("Geri Al")).toBeEnabled();
 
   const dl = page.waitForEvent("download");

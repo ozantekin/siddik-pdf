@@ -2,6 +2,8 @@ import { engine } from "./engine-instance";
 import { errorCode } from "./pdf-engine/errors";
 import { t } from "./i18n";
 import { getFs, type OpenedFile } from "./platform/fs";
+import { askUnsaved, askYesNo } from "./platform/dialogs";
+import { pickPdfs } from "./platform/platform";
 import { useStore } from "./store";
 import { refreshHistory } from "./features/edit-text/actions";
 
@@ -16,16 +18,29 @@ function err(e: unknown) {
   set({ notice: { kind: "error", text } });
 }
 
-export const confirmDiscard = () => !useStore.getState().dirty || window.confirm(t("unsaved"));
+/**
+ * Mevcut belge kaydedilmemişse sorar (Kaydet / Kaydetme / Vazgeç). true → devam edilebilir.
+ * "Kaydet" seçilip kayıt tamamlanamazsa (ör. Farklı Kaydet iptal) devam edilmez.
+ */
+export async function confirmDiscard(): Promise<boolean> {
+  if (!useStore.getState().dirty) return true;
+  const c = await askUnsaved();
+  if (c === "cancel") return false;
+  if (c === "save") {
+    await saveFile();
+    return !useStore.getState().dirty;
+  }
+  return true;
+}
 
 export async function loadFile(f: OpenedFile): Promise<void> {
-  if (!confirmDiscard()) return;
+  if (!(await confirmDiscard())) return;
   const fs = await getFs();
   let data = f.data;
   let recovered = false;
   try {
     const rec = await fs.readRecovery(recoveryKey(f.name));
-    if (rec && window.confirm(t("recover"))) {
+    if (rec && (await askYesNo(t("recover")))) {
       data = rec;
       recovered = true;
     }
@@ -133,13 +148,21 @@ export async function openRecent(path: string): Promise<void> {
   }
 }
 
-/** "Birlikte aç" / dosya ilişkilendirmesi: uygulama bir .pdf argümanıyla başlatıldıysa onu açar. */
-export async function openLaunchFile(): Promise<void> {
+/** Tek giriş noktası: argv, Finder "Birlikte Aç", Dock'a bırakma, sürükle-bırak. Uygulama tek belgeyle çalışır → ilk PDF açılır. */
+export async function openFiles(paths: string[]): Promise<void> {
+  const pdfs = pickPdfs(paths);
+  if (!pdfs.length) return;
+  if (pdfs.length > 1) set({ notice: { kind: "info", text: t("onlyFirst") } });
+  await openRecent(pdfs[0]);
+}
+
+/** Başlangıçta bekleyen dosyaları açar ve çalışırken gelenleri dinler. Dönen işlev dinlemeyi bırakır. */
+export async function startOpenFiles(): Promise<() => void> {
+  const fs = await getFs();
   try {
-    const fs = await getFs();
-    const p = await fs.launchFile();
-    if (p) await loadFile(await fs.openPath(p));
+    await openFiles(await fs.takeLaunchFiles());
   } catch (e) {
     err(e);
   }
+  return fs.onOpenFiles((p) => void openFiles(p));
 }

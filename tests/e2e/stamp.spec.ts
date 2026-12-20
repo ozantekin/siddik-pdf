@@ -23,8 +23,8 @@ test("filigran ve sayfa numarası: uygula, görünür, geri al", async ({ page }
   await expect(page.getByRole("alert")).toContainText("geçersiz");
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 400);
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Görüntüle" }).click();
 });

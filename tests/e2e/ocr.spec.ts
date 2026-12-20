@@ -32,7 +32,7 @@ test("OCR: taranmış sayfayı tanır, arama çalışır, geri alınır", async 
   await page.keyboard.press("Enter");
   await expect(page.getByText(/1\/1 sayfa · \d+ eşleşme/)).toBeVisible({ timeout: 10000 });
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await page.getByTestId("ocrbtn").click();
   await expect(page.getByText("1 sayfa (taranmış görünüyor)")).toBeVisible();
 });

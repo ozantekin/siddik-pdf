@@ -36,8 +36,11 @@ export const browserFs: FileSystem = {
   async openPath() {
     throw new Error("Tarayıcı modunda yol ile açma yok");
   },
-  async launchFile() {
-    return null;
+  async takeLaunchFiles() {
+    return [];
+  },
+  async onOpenFiles() {
+    return () => {};
   },
   readRecent: loadRecent,
   pushRecent: storeRecent,
