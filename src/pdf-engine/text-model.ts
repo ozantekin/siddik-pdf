@@ -110,3 +110,11 @@ export interface NoteObj {
   color: RGB;
   rect: Rect; // simge alanı, sayfa uzayı (y aşağı)
 }
+
+export interface InkObj {
+  index: number; // sayfa annotation listesindeki sıra
+  color: RGB;
+  width: number; // pt
+  strokes: [number, number][][]; // sayfa uzayı (y aşağı)
+  rect: Rect;
+}

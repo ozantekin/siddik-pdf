@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -501,6 +501,55 @@ export class PdfEngine {
   }
 
 
+
+
+  // ---------- serbest çizim (Ink) ----------
+  /** Her fırça darbesi bir nokta dizisi (sayfa uzayı, y aşağı). Eklenen çizimin annotation sırasını döndürür; boşsa -1. */
+  addInk(pageIndex: number, strokes: [number, number][][], color: RGB, width: number): number {
+    const st = strokes.filter((s) => s.length > 0).map((s) => (s.length === 1 ? [s[0], [s[0][0] + 0.01, s[0][1]]] : s) as [number, number][]);
+    if (!st.length) return -1;
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation("Ink");
+    a.setInkList(st);
+    a.setColor(color);
+    a.setBorderWidth(width);
+    a.setCreationDate(new Date());
+    a.update();
+    return page.getAnnotations().length - 1;
+  }
+
+  getInks(pageIndex: number): InkObj[] {
+    const out: InkObj[] = [];
+    this.page(pageIndex)
+      .getAnnotations()
+      .forEach((a, index) => {
+        if (a.getType() !== "Ink") return;
+        const c = a.getColor();
+        const strokes = a.getInkList() as [number, number][][];
+        const width = a.getBorderWidth();
+        const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]);
+        const pad = width / 2;
+        out.push({
+          index,
+          color: c.length >= 3 ? ([c[0], c[1], c[2]] as RGB) : ([0, 0, 0] as RGB),
+          width,
+          strokes,
+          rect: [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad],
+        });
+      });
+    return out;
+  }
+
+  deleteInk(pageIndex: number, index: number): boolean {
+    const a = this.page(pageIndex).getAnnotations()[index];
+    if (!a || a.getType() !== "Ink") return false;
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    page.deleteAnnotation(page.getAnnotations()[index]);
+    page.update();
+    return true;
+  }
 
   // ---------- yapışkan not ----------
   static readonly NOTE_SIZE = 22;

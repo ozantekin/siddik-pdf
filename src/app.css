@@ -103,3 +103,5 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .npop .row { display: flex; justify-content: space-between; margin-top: 6px; }
 .npop .row button { padding: 4px 10px; cursor: pointer; }
 .npop .primary { background: #1a73e8; color: #fff; border: 0; border-radius: 4px; }
+
+.dlayer { position: absolute; inset: 0; z-index: 4; touch-action: none; user-select: none; }
