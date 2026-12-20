@@ -25,6 +25,7 @@ jobs:
           V=$(node -p "require('./package.json').version")
           [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "Etiket $GITHUB_REF_NAME ama package.json $V"; exit 1; }
       - run: npm ci
+      - run: npm run notices
       - run: npm test
       - if: runner.os == 'Windows'
         run: npx playwright install --with-deps chromium

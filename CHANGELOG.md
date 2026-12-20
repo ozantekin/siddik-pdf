@@ -5,7 +5,7 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
-## [1.1.0] - 2026-12-20
+## [1.1.1] - 2026-12-20
 
 ### Eklendi (yazdırma, ilk açılış ve dayanıklılık)
 - Yazdırma: Dosya → Yazdır… (Ctrl/⌘+P), sayfa aralığı, kâğıda sığdır, 300 DPI. Belge sahibi yazdırmayı yasaklamışsa kapalı.
