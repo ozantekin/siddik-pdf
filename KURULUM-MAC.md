@@ -42,4 +42,4 @@ Finder'da bir PDF'e sağ tıklayın → **Birlikte Aç → Sıddık PDF**. Varsa
 ## 5. Kaldırma
 Uygulamalar'dan **Sıddık PDF**'i Çöp Kutusu'na atın. İsterseniz yukarıdaki veri klasörünü de silin.
 
-Uyarı ekranı: [mac-uyari.png](docs/images/mac-uyari.png) · Ekran görüntüleri: [Uygulamalar'a sürükle](docs/images/mac-surukle.png) · [Yine de Aç](docs/images/mac-yine-de-ac.png)
+Uyarı ekranı: [mac-uyari.png](docs/images/mac-uyari.png) · Ekran görüntüleri: [Uygulamalar'a sürükle](docs/images/mac-surukle.png)

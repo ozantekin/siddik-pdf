@@ -29,9 +29,6 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/siddik
 4. Kurulum penceresinde **İleri** diyerek bitirin.
 5. Başlat menüsünden **Siddik PDF**'i açın.
 
-![Ek bilgi](docs/images/windows-uyari.png)
-![Yine de çalıştır](docs/images/windows-yine-de-calistir.png)
-
 </details>
 
 <details>
@@ -43,13 +40,11 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/siddik
 4. **Sistem Ayarları → Gizlilik ve Güvenlik**'e girin, aşağıda **Yine de Aç**'a basın.
 5. Eski bir Mac'te (macOS 14 ve öncesi) bunun yerine uygulamaya sağ tıklayıp **Aç**'ı seçin.
 
-![Uygulamalar'a sürükle](docs/images/mac-surukle.png)
+![Uygulamayı Uygulamalar klasörüne sürükleyin](docs/images/mac-surukle.png)
 
 Çıkan uyarı aşağıdaki gibi görünür. **Çöp Sepeti'ne Taşı**'ya basmayın; **Bitti**'ye basın.
 
 <img src="docs/images/mac-uyari.png" width="320" alt="Mac uyarısı">
-
-![Yine de Aç](docs/images/mac-yine-de-ac.png)
 
 </details>
 
