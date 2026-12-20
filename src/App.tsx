@@ -21,6 +21,9 @@ import { baseName } from "./platform/platform";
 import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
 import { fit, runCommand, setMode as setModeCmd, zoomBy } from "./commands";
 import { blockBrowserZoom, watchPixelRatio } from "./features/viewer/pinch";
+import { UpdateBanner } from "./features/about/UpdateBanner";
+import { startUpdater } from "./updater";
+import { logWarn } from "./diagnostics/logger";
 import { AboutDialog, SettingsDialog } from "./features/about/AboutDialog";
 import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
 import { onEngineCrash } from "./engine-instance";
@@ -62,6 +65,9 @@ export default function App() {
     const onRej = (e: PromiseRejectionEvent) => void handleCrash(e.reason, false);
     window.addEventListener("error", onErr);
     window.addEventListener("unhandledrejection", onRej);
+    const offUpdater = startUpdater();
+    const onCsp = (e: SecurityPolicyViolationEvent) => logWarn("csp_ihlali", { kural: e.violatedDirective, adres: e.blockedURI.slice(0, 80) });
+    document.addEventListener("securitypolicyviolation", onCsp);
     const offZoom = blockBrowserZoom();
     const offDpr = watchPixelRatio(() => useStore.getState().set({ version: useStore.getState().version + 1 }));
     let offOpen = () => {}, offClose = () => {}, offNative = () => {}, dead = false;
@@ -86,7 +92,7 @@ export default function App() {
       void runCommand(cmd, "key");
     };
     window.addEventListener("keydown", onKey);
-    return () => { dead = true; offOpen(); offClose(); offNative(); offZoom(); offDpr(); window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); window.removeEventListener("keydown", onKey); };
+    return () => { dead = true; offOpen(); offClose(); offNative(); offZoom(); offDpr(); offUpdater(); document.removeEventListener("securitypolicyviolation", onCsp); window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); window.removeEventListener("keydown", onKey); };
   }, [set]);
 
   const setMode = setModeCmd;
@@ -116,6 +122,7 @@ export default function App() {
       <AboutDialog />
       <SettingsDialog />
       <CrashBanner />
+      <UpdateBanner />
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>

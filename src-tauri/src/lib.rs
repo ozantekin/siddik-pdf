@@ -4,6 +4,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 
 mod diag;
+mod update;
 #[cfg(target_os = "macos")]
 mod menu;
 
@@ -130,6 +131,8 @@ pub fn run() {
     .plugin(tauri_plugin_fs::init())
     .manage(OpenQueue::default())
     .manage(Flags::default())
+    .manage(update::Pending::default())
+    .plugin(tauri_plugin_updater::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
       take_launch_files,
       grant_path,
@@ -142,7 +145,12 @@ pub fn run() {
       diag::reveal_path,
       diag::system_info,
       diag::create_report,
-      diag::open_url
+      diag::open_url,
+      update::update_check,
+      update::update_download,
+      update::update_install,
+      update::restart_app,
+      update::install_location_ok
     ]);
 
   // Pencere boyutu/konumu yalnızca macOS'ta hatırlanır (Windows davranışı değişmesin).

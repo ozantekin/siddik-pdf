@@ -1,3 +1,4 @@
+import type { UpdateUi } from "./updater";
 import { create } from "zustand";
 import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
@@ -38,6 +39,7 @@ interface State {
   compressDialog: boolean;
   reportDialog: boolean;
   aboutDialog: boolean;
+  update: UpdateUi;
   settingsDialog: boolean;
   crashBanner: string | null;
   protectedDoc: boolean;
@@ -79,6 +81,7 @@ export const useStore = create<State>((set) => ({
   compressDialog: false,
   reportDialog: false,
   aboutDialog: false,
+  update: null,
   settingsDialog: false,
   crashBanner: null,
   protectedDoc: false,

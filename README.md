@@ -16,7 +16,7 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/siddik
 - Sayfaları döndürür, siler, sıralar; birden çok PDF'i birleştirir.
 - Formları doldurur, sayfa numarası ve filigran ekler, dosyaya parola koyar.
 - Taranmış sayfalardaki yazıyı tanır (internet gerekmez).
-- Tamamen ücretsizdir ve internet olmadan çalışır. Bilgilerinizi hiçbir yere göndermez.
+- Tamamen ücretsizdir ve internet olmadan çalışır. Program yalnızca yeni sürüm olup olmadığını denetlemek için internete bağlanır; belgeleriniz ve bilgileriniz hiçbir yere gönderilmez.
 
 ## Kurulum
 
@@ -48,12 +48,16 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/siddik
 
 </details>
 
-Bu uyarı, program ücretli bir sertifikayla imzalanmadığı için çıkar. Program internete bağlanmaz, bilgilerinizi hiçbir yere göndermez.
+Bu uyarı, program ücretli bir sertifikayla imzalanmadığı için çıkar. Program yalnızca yeni sürüm olup olmadığını denetlemek için internete bağlanır; belgeleriniz ve bilgileriniz hiçbir yere gönderilmez.
 Ayrıntılı anlatım: [Windows kurulumu](KURULUM.md) · [Mac kurulumu](KURULUM-MAC.md)
 
 ## Güncelleme
 
-Yeni sürüm için yukarıdaki düğmeden tekrar indirip kurmanız yeterli. Ayarlarınız ve dosyalarınız korunur.
+Program yeni sürüm çıkınca sizi köşede bir bildirimle uyarır: **Yeni sürüm hazır → [Şimdi Güncelle]**. Siz onay vermeden kurulmaz ve yeniden başlatılmaz; kaydedilmemiş bir işiniz varsa önce kaydetmenizi önerir. Bu denetimi **Dosya → Ayarlar** (Mac'te *Sıddık PDF → Ayarlar*) bölümünden kapatabilirsiniz; elle denetlemek için **Yardım → Güncellemeleri Denetle**.
+
+> **Not:** Bu özellikten önceki sürümleri (1.0.x) kullanıyorsanız, bir kez yukarıdaki düğmeden yeni sürümü elle indirip kurmanız gerekir. Bundan sonrası otomatik olur.
+>
+> **Mac:** Güncellemenin çalışması için uygulamanın **Uygulamalar** klasöründe durması gerekir.
 
 ## Sık sorulan sorular
 
@@ -67,14 +71,16 @@ Hayır. İlk kaydetmede özgün dosyanın yedeği otomatik alınır. Program bek
 Windows 10 ve 11'de; Mac'te macOS 12 ve üzerinde (hem Apple Silicon hem Intel).
 
 **İnternet gerekir mi?**
-Hayır. Yalnızca indirirken gerekir.
+Hayır. Yalnızca indirirken ve yeni sürüm denetlenirken gerekir; bu denetim kapatılabilir.
 
 **Bir şey çalışmıyor, ne yapmalıyım?**
 Aşağıdaki "Sorun bildirme" bölümüne bakın.
 
 ## Sorun bildirme
 
-[Buradan yeni kayıt açın](https://github.com/ozantekin/siddik-pdf/issues/new) ya da geliştiriciye doğrudan yazın. Ne yapmaya çalıştığınızı ve ekranda ne gördüğünüzü yazmanız yeterli.
+Programda **Yardım → Sorun Bildir…** deyin, iki soruyu yanıtlayın ve **Paketi Hazırla**'ya basın. Masaüstünüzde `SiddikPDF-Sorun-….zip` oluşur; bunu WhatsApp veya e-postayla geliştiriciye gönderin. Hiçbir şey kendiliğinden gönderilmez; pakette belgenizin içeriği yer almaz (açık PDF'i eklemeyi siz seçmedikçe).
+
+Ayrıca [buradan yeni kayıt açabilirsiniz](https://github.com/ozantekin/siddik-pdf/issues/new).
 
 ---
 

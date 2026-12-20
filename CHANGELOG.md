@@ -5,6 +5,17 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Eklendi
+- Otomatik güncelleme: yeni sürüm çıkınca köşede "Yeni sürüm hazır" bildirimi görünür; siz onaylamadan kurulmaz. **Yardım → Güncellemeleri Denetle** ve **Ayarlar**'dan kapatma seçeneği var.
+- **Yardım → Sorun Bildir…**: masaüstünde zip paketi hazırlar (belge içeriği yok); geliştiriciye WhatsApp/e-postayla gönderilir.
+- **Hakkında** penceresi ve açık kaynak lisansları listesi.
+- Program beklenmedik bir hata verirse kapanmaz; çalışmanız kurtarılır ve "Sorun Bildir" önerilir.
+- Mac'te dmg penceresi: simgeler ve ok yerli yerinde, Türkçe yönerge.
+
+### Değişti
+- Program artık yalnızca yeni sürüm olup olmadığına bakmak için GitHub'a bağlanır (kapatılabilir). Belgeleriniz ve bilgileriniz hiçbir yere gönderilmez.
+- Not: Bu özellikten önceki sürümlerden gelenler yeni sürümü bir kez elle kurmalıdır.
+
 ## [1.0.0] - 2026-12-20
 
 ### Eklendi

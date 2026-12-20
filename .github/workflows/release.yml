@@ -45,8 +45,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
+      - name: Güncelleme anahtarı hazır mı?
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY secret'ı yok. GELISTIRICI.md → 'Güncelleme imza anahtarı' bölümüne bakın."; exit 1; }
+          node -e "const k=require('./src-tauri/tauri.conf.json').plugins.updater.pubkey; if(!k||k.startsWith('YENI_ANAHTAR')){console.error('::error::tauri.conf.json içinde gerçek genel anahtar yok');process.exit(1)}"
       - run: npm ci
-      - run: npx tauri build --bundles nsis
+      - run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - name: Dosyaları adlandır (ASCII, sürümlü + sabit adlı)
         shell: bash
         run: |
@@ -55,6 +65,7 @@ jobs:
           SRC=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -1)
           cp "$SRC" "out/SiddikPDF-$V-Windows.exe"
           cp "$SRC" "out/SiddikPDF-Windows.exe"
+          cp "$SRC.sig" "out/SiddikPDF-$V-Windows.exe.sig"
           ls -la out
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out/* }
@@ -72,7 +83,10 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       # Universal (Apple Silicon + Intel), ad-hoc imzalı; Apple Developer hesabı/noterlik yok.
-      - run: npx tauri build --target universal-apple-darwin --bundles app
+      - run: npx tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       # Tauri'nin kendi dmg adımı CI'da Finder düzenini atlar; arka planlı/yerleşik dmg için dmgbuild (Finder gerektirmez).
       - run: pip install dmgbuild
       - run: |
@@ -85,6 +99,9 @@ jobs:
           SRC=dmg-out/app.dmg
           cp "$SRC" "out/SiddikPDF-$V-Mac.dmg"
           cp "$SRC" "out/SiddikPDF-Mac.dmg"
+          TGZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -1)
+          cp "$TGZ" "out/SiddikPDF-$V-Mac.app.tar.gz"
+          cp "$TGZ.sig" "out/SiddikPDF-$V-Mac.app.tar.gz.sig"
           hdiutil attach "out/SiddikPDF-Mac.dmg" -nobrowse -mountpoint /tmp/dmg
           APP=$(ls -d /tmp/dmg/*.app | head -1)
           codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier"
@@ -117,7 +134,12 @@ jobs:
           İlk açılışta çıkan güvenlik uyarısını aşma adımları [README](https://github.com/REPO#readme) sayfasında.
           EOF
           sed -i "s#REPO#${GITHUB_REPOSITORY}#" notes.md
-          cd dist && sha256sum SiddikPDF-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+          cat >> notes.md <<'EOF'
+
+          **Güncelleme:** 1.1.0'dan itibaren program yeni sürümleri kendisi bulur ("Yeni sürüm hazır" bildirimi). Daha eski bir sürümü kullanıyorsanız bu sürümü bir kez elle kurmanız gerekir.
+          EOF
+          node scripts/make-latest-json.mjs "$V" "$GITHUB_REPOSITORY" dist
+          cd dist && sha256sum SiddikPDF-*.exe SiddikPDF-*.dmg SiddikPDF-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Release oluştur
         run: |
           V="${GITHUB_REF_NAME#v}"
@@ -138,3 +160,15 @@ jobs:
             done
             [ $ok = 1 ] && echo "OK  $URL" || { echo "HATA ($code)  $URL"; exit 1; }
           done
+      - name: latest.json çalışıyor mu? (yalnızca kararlı sürüm; ön sürüm "latest" olmadığı için kullanıcılara ulaşmaz)
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          if [[ "$V" == *-* ]]; then
+            # Ön sürümde: kendi release'indeki dosya geçerli mi, ve "latest" bağlantısı ön sürümü GÖSTERMİYOR mu?
+            node scripts/check-latest-url.mjs "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/latest.json" "$V" "$GITHUB_REPOSITORY"
+            code=$(curl -sL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).version)}catch{console.log('yok')}})")
+            [ "$code" != "$V" ] || { echo "HATA: ön sürüm 'latest' bağlantısında görünüyor"; exit 1; }
+            echo "latest bağlantısı ön sürümü göstermiyor ($code)"
+          else
+            node scripts/check-latest-url.mjs "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" "$V" "$GITHUB_REPOSITORY"
+          fi
