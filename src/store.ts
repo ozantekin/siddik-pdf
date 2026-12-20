@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
-export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature";
+export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form";
 
 export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
 

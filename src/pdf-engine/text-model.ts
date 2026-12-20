@@ -66,3 +66,16 @@ export interface MarkupObj {
   color: RGB;
   rects: Rect[]; // sayfa uzayı (y aşağı)
 }
+
+export interface FormField {
+  index: number; // sayfa widget listesindeki sıra
+  name: string;
+  kind: "text" | "checkbox" | "radio" | "combo" | "list";
+  value: string; // metin / seçili seçenek; onay kutusunda "Off" dışı = işaretli
+  checked: boolean; // onay kutusu / radyo
+  rect: Rect; // sayfa uzayı (y aşağı)
+  options: string[];
+  multiline: boolean;
+  readOnly: boolean;
+  maxLen: number; // 0 = sınırsız
+}

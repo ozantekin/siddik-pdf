@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
@@ -129,6 +129,7 @@ export default function App() {
           <ModeBtn m="edit-text" icon={<TextCursorInput size={16} />} label={t("mode.editText")} />
           <ModeBtn m="add-text" icon={<Type size={16} />} label={t("mode.addText")} />
           <button onClick={() => void addImageFromDialog()} disabled={!s.fileName}><ImageIcon size={16} />{t("mode.addImage")}</button>
+          <ModeBtn m="form" icon={<FormInput size={16} />} label={t("mode.form")} />
           <ModeBtn m="markup" icon={<Highlighter size={16} />} label={t("mode.markup")} />
           <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />

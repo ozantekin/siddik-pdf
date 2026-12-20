@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -486,6 +486,61 @@ export class PdfEngine {
     page2.deleteAnnotation(page2.getAnnotations()[index]);
     page2.update();
     return true;
+  }
+
+
+  // ---------- form doldurma ----------
+  /** Radyo grubunda getValue() tüm grup için aynıdır; kutunun kendi durumu /AS içindedir. */
+  private static isOn(w: mupdf.PDFWidget): boolean {
+    const as = w.getObject().get("AS");
+    return as.isName() ? as.asName() !== "Off" : w.getValue() !== "" && w.getValue() !== "Off";
+  }
+
+  getFormFields(pageIndex: number): FormField[] {
+    const out: FormField[] = [];
+    this.page(pageIndex)
+      .getWidgets()
+      .forEach((w, index) => {
+        let kind: FormField["kind"];
+        if (w.isCheckbox()) kind = "checkbox";
+        else if (w.isRadioButton()) kind = "radio";
+        else if (w.isText()) kind = "text";
+        else if (w.isComboBox()) kind = "combo";
+        else if (w.isListBox()) kind = "list";
+        else return; // düğme, imza alanı vb. desteklenmiyor
+        const value = w.getValue();
+        out.push({
+          index,
+          name: w.getName(),
+          kind,
+          value,
+          checked: (kind === "checkbox" || kind === "radio") && PdfEngine.isOn(w),
+          rect: w.getRect() as Rect,
+          options: kind === "combo" || kind === "list" ? w.getOptions() : [],
+          multiline: kind === "text" && w.isMultiline(),
+          readOnly: w.isReadOnly(),
+          maxLen: kind === "text" ? w.getMaxLen() : 0,
+        });
+      });
+    return out;
+  }
+
+  /** Metin/seçim için string, onay kutusu ve radyo için boolean (radyoda true = bu seçeneği seç). */
+  setFormValue(pageIndex: number, index: number, value: string | boolean): void {
+    const w0 = this.page(pageIndex).getWidgets()[index];
+    if (!w0 || w0.isReadOnly()) throw new Error("form alanı yok veya salt okunur");
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const w = page.getWidgets()[index];
+    if (w.isCheckbox() || w.isRadioButton()) {
+      if (value !== PdfEngine.isOn(w)) w.toggle(); // aynı gruptaki radyolar kendiliğinden kapanır
+    } else if (w.isText()) {
+      w.setTextValue(String(value));
+    } else if (w.isChoice()) {
+      w.setChoiceValue(String(value));
+    }
+    w.update();
+    page.update();
   }
 
   // ---------- metin yazma ----------

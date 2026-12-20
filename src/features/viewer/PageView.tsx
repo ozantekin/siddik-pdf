@@ -4,6 +4,7 @@ import { useStore } from "../../store";
 import type { ImageObj, TextBlock } from "../../pdf-engine/text-model";
 import { ImageBox } from "../edit-image/ImageBox";
 import { TextEditor } from "../edit-text/TextEditor";
+import { FormLayer } from "../form/FormLayer";
 import { MarkupLayer } from "../annotate/MarkupLayer";
 import { placeSignature } from "../signature/actions";
 import { startEdit } from "../edit-text/actions";
@@ -108,6 +109,7 @@ export function PageView({ index, width, height }: { index: number; width: numbe
           );
         })}
       {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} />)}
+      {mode === "form" && <FormLayer page={index} />}
       {mode === "markup" && <MarkupLayer page={index} />}
       {editing?.page === index && <TextEditor />}
     </div>

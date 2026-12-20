@@ -18,8 +18,8 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
-      {mode === "markup" || selection?.kind === "image" ? null : !editing ? (
+      {mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !editing ? (
         <p className="hint">{t("format.hint")}</p>
       ) : (
         <>
