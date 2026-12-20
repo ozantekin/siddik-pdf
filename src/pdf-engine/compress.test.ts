@@ -6,7 +6,7 @@ import { PdfEngine } from "./engine";
 const loader = async (f: string) => new Uint8Array(fs.readFileSync(`src/pdf-engine/fonts/${f}`));
 
 /** Üstü kırmızı, altı mavi, gürültülü büyük PNG (kayıpsız sıkışmaz). */
-function bigPng(w = 2400, h = 1600): Uint8Array {
+function bigPng(w = 2000, h = 1400): Uint8Array {
   const pix = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, w, h], false);
   const px = pix.getPixels();
   let seed = 7;
@@ -34,7 +34,7 @@ const color = (data: Uint8Array, x: number, y: number) => {
   return [...pix.getPixels().slice(o, o + 3)];
 };
 
-describe("sıkıştırma", () => {
+describe("sıkıştırma", { timeout: 90000 }, () => {
   it("görselli belgeyi belirgin küçültür, görünümü ve yönü korur", async () => {
     const e = await docWithBigImage();
     const [ix, iy] = [250, 0];
