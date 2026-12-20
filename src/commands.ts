@@ -9,7 +9,7 @@ import { isDuplicate } from "./dedupe";
 import type { CommandId } from "./shortcuts";
 
 /** Klavye ve (macOS) yerel menüden gelen tüm komutların tek giriş noktası. */
-export type MenuId = CommandId | "fitPage" | "sidebar" | "report" | "openLogs" | "mode:view" | "mode:edit-text" | "mode:pages" | `recent:${number}`;
+export type MenuId = CommandId | "fitPage" | "sidebar" | "about" | "settings" | "checkUpdate" | "report" | "openLogs" | "mode:view" | "mode:edit-text" | "mode:pages" | `recent:${number}`;
 
 export function fit(kind: "width" | "page"): void {
   const { sizes, currentPage, set } = useStore.getState();
@@ -71,6 +71,9 @@ export async function runCommand(id: MenuId, src: "key" | "menu"): Promise<void>
       const { invoke } = await import("@tauri-apps/api/core");
       return invoke("request_quit");
     }
+    case "about": return st.set({ aboutDialog: true });
+    case "settings": return st.set({ settingsDialog: true });
+    case "checkUpdate": return void (await import("./updater")).checkNow(true);
     case "report": return st.set({ reportDialog: true });
     case "openLogs": {
       if (!isTauri()) return;

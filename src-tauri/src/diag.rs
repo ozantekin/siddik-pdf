@@ -130,3 +130,19 @@ pub fn create_report(app: AppHandle, stamp: String, notes: String, info: String,
   z.finish().map_err(|e| e.to_string())?;
   Ok(out.to_string_lossy().to_string())
 }
+
+/// Yalnızca sabit, güvenli adreslerde (README/Hakkında bağlantıları) varsayılan tarayıcıyı açar.
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+  const OK: [&str; 2] = ["https://github.com/ozantekin/siddik-pdf", "https://github.com/ozantekin/siddik-pdf/"];
+  if !OK.iter().any(|p| url == *p || url.starts_with(&format!("{}/", p.trim_end_matches('/')))) {
+    return Err("izin verilmeyen adres".into());
+  }
+  #[cfg(target_os = "macos")]
+  let _ = std::process::Command::new("open").arg(&url).spawn();
+  #[cfg(target_os = "windows")]
+  let _ = std::process::Command::new("explorer").arg(&url).spawn();
+  #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+  let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+  Ok(())
+}

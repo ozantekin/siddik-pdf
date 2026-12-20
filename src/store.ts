@@ -37,6 +37,8 @@ interface State {
   noteEdit: { page: number; index: number; x: number; y: number } | null;
   compressDialog: boolean;
   reportDialog: boolean;
+  aboutDialog: boolean;
+  settingsDialog: boolean;
   crashBanner: string | null;
   protectedDoc: boolean;
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
@@ -76,6 +78,8 @@ export const useStore = create<State>((set) => ({
   noteEdit: null,
   compressDialog: false,
   reportDialog: false,
+  aboutDialog: false,
+  settingsDialog: false,
   crashBanner: null,
   protectedDoc: false,
   passwordPrompt: null,

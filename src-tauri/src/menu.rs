@@ -47,7 +47,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
   let m_pages = item(app, "mode:pages", "Sayfaları Düzenle", None)?;
 
   let app_menu = SubmenuBuilder::new(app, name)
-    .item(&PredefinedMenuItem::about(app, Some(&format!("{name} Hakkında")), None)?)
+    .item(&item(app, "about", &format!("{name} Hakkında"), None)?)
+    .item(&item(app, "checkUpdate", "Güncellemeleri Denetle…", None)?)
+    .separator()
+    .item(&item(app, "settings", "Ayarlar…", Some("CmdOrCtrl+,"))?)
     .separator()
     .item(&PredefinedMenuItem::services(app, Some("Hizmetler"))?)
     .separator()

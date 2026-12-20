@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # Lisans bildirimleri üretilir; izin listesi dışı lisans varsa burada kırmızı olur.
+      - run: npm run notices
       - run: npm test
       # Windows: Chromium (WebView2). macOS: Chromium + WebKit (WKWebView'e en yakın motor).
       - if: runner.os == 'Windows'

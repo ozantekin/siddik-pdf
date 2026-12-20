@@ -21,6 +21,7 @@ import { baseName } from "./platform/platform";
 import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
 import { fit, runCommand, setMode as setModeCmd, zoomBy } from "./commands";
 import { blockBrowserZoom, watchPixelRatio } from "./features/viewer/pinch";
+import { AboutDialog, SettingsDialog } from "./features/about/AboutDialog";
 import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
 import { onEngineCrash } from "./engine-instance";
 import { installNativeBridge } from "./native-bridge";
@@ -112,14 +113,16 @@ export default function App() {
       <OpenPasswordDialog />
       <ProtectDialog />
       <ReportDialog />
+      <AboutDialog />
+      <SettingsDialog />
       <CrashBanner />
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>
-          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems()]} />
+          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
-          <Menu label={t("menu.help")} items={[[t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
+          <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Sıddık PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
           <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>
         </div>
         <div className="toolbar">

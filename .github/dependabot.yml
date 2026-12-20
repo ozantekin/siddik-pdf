@@ -1,0 +1,36 @@
+# Bağımlılıklar ayda bir, ekosistem başına TEK bir PR olarak güncellenir (küçük/yama sürümleri).
+# Otomatik birleştirme yok: PR'ı siz açıp "Merge" dersiniz; CI yeşilse güvenlidir (GELISTIRICI.md → Ayda bir bakım).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    labels: [bağımlılık]
+    open-pull-requests-limit: 3
+    groups:
+      npm-kucuk-guncellemeler:
+        update-types: [minor, patch]
+    ignore:
+      # Büyük sürüm atlamaları elle, test edilerek yapılır
+      - { dependency-name: mupdf, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@tauri-apps/*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: react, update-types: ["version-update:semver-major"] }
+      - { dependency-name: react-dom, update-types: ["version-update:semver-major"] }
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule: { interval: monthly }
+    labels: [bağımlılık]
+    open-pull-requests-limit: 3
+    groups:
+      cargo-kucuk-guncellemeler:
+        update-types: [minor, patch]
+    ignore:
+      - { dependency-name: "tauri", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "tauri-*", update-types: ["version-update:semver-major"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    labels: [bağımlılık]
+    groups:
+      actions-kucuk-guncellemeler:
+        update-types: [minor, patch]

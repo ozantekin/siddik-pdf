@@ -6,3 +6,9 @@ tests/out
 .DS_Store
 tests/private
 public/ocr
+public/THIRD_PARTY_NOTICES.txt
+# İmza anahtarları — ASLA repoya girmemeli
+*.key
+*.key.pub.bak
+siddik-updater*
+.tauri/

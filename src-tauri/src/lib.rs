@@ -141,7 +141,8 @@ pub fn run() {
       diag::open_log_dir,
       diag::reveal_path,
       diag::system_info,
-      diag::create_report
+      diag::create_report,
+      diag::open_url
     ]);
 
   // Pencere boyutu/konumu yalnızca macOS'ta hatırlanır (Windows davranışı değişmesin).
