@@ -11,6 +11,8 @@ Gereksinim: macOS 12 (Monterey) veya yenisi, Apple Silicon (M1/M2/M3/M4) ya da I
 3. Pencereyi kapatın, masaüstündeki disk simgesine sağ tıklayıp "Çıkar" deyin.
 
 ## 2. İlk açılış (uyarıyı aşma)
+Uyarıda **Çöp Sepeti'ne Taşı**'ya basmayın; **Bitti**'ye basın.
+
 **macOS 15 (Sequoia) ve sonrası**
 1. Uygulamalar'dan **Sıddık PDF**'e çift tıklayın. "Açılamadı / doğrulanamadı" uyarısı çıkar → **Bitti** deyin.
 2. **Sistem Ayarları → Gizlilik ve Güvenlik**'i açın, aşağı inin.
@@ -40,4 +42,4 @@ Finder'da bir PDF'e sağ tıklayın → **Birlikte Aç → Sıddık PDF**. Varsa
 ## 5. Kaldırma
 Uygulamalar'dan **Sıddık PDF**'i Çöp Kutusu'na atın. İsterseniz yukarıdaki veri klasörünü de silin.
 
-Ekran görüntüleri: [Uygulamalar'a sürükle](docs/images/mac-surukle.png) · [Yine de Aç](docs/images/mac-yine-de-ac.png)
+Uyarı ekranı: [mac-uyari.png](docs/images/mac-uyari.png) · Ekran görüntüleri: [Uygulamalar'a sürükle](docs/images/mac-surukle.png) · [Yine de Aç](docs/images/mac-yine-de-ac.png)
