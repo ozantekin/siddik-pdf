@@ -105,3 +105,5 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .npop .primary { background: #1a73e8; color: #fff; border: 0; border-radius: 4px; }
 
 .dlayer { position: absolute; inset: 0; z-index: 4; touch-action: none; user-select: none; }
+.bar { height: 10px; background: #e3e6ee; border-radius: 5px; overflow: hidden; margin: 10px 0 4px; }
+.bar > div { height: 100%; background: #1a73e8; transition: width .3s; }

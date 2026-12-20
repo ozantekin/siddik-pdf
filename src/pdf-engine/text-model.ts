@@ -118,3 +118,12 @@ export interface InkObj {
   strokes: [number, number][][]; // sayfa uzayı (y aşağı)
   rect: Rect;
 }
+
+export interface OcrWord {
+  text: string;
+  bbox: Rect; // sayfa uzayı (pt, y aşağı)
+}
+export interface OcrPage {
+  page: number;
+  words: OcrWord[];
+}

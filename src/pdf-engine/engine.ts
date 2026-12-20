@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -502,6 +502,68 @@ export class PdfEngine {
 
 
 
+
+
+  // ---------- OCR: görünmez metin katmanı ----------
+  /** Tanınan kelimeleri görünmez (Tr 3) metin olarak ekler: sayfa aynı görünür, ama aranır ve seçilir. Tek geri al adımı. */
+  async addOcrLayer(pages: OcrPage[]): Promise<number> {
+    const todo = pages.filter((p) => p.words.some((w) => w.text.trim()));
+    if (!todo.length) return 0;
+    this.beforeMutation();
+    try {
+      const doc = this.d();
+      const { font, ref } = await this.getFont("sans", false, false);
+      let count = 0;
+      for (const { page: pi, words } of todo) {
+        const page = this.page(pi);
+        const inv = mupdf.Matrix.invert(page.getTransform());
+        const id = doc.countObjects();
+        const pageObj = page.getObject();
+        let res = pageObj.get("Resources");
+        if (res.isNull()) { res = doc.newDictionary(); pageObj.put("Resources", res); }
+        let fonts = res.get("Font");
+        if (fonts.isNull()) { fonts = doc.newDictionary(); res.put("Font", fonts); }
+        fonts.put(`FOcr${id}`, ref);
+        let ops = `q BT 3 Tr /FOcr${id} 10 Tf\n`;
+        for (const w of words) {
+          const text = w.text.trim();
+          if (!text) continue;
+          const [x0, y0, x1, y1] = w.bbox;
+          const h = Math.max(1, y1 - y0);
+          const size = h * 0.8;
+          const natural = this.measure(font, text, size);
+          if (natural <= 0 || x1 - x0 <= 0) continue;
+          const tz = Math.max(10, Math.min(400, ((x1 - x0) / natural) * 100));
+          const hex = [...text + " "].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
+          const tm = mupdf.Matrix.concat([1, 0, 0, -1, x0, y1 - h * 0.2], inv).map((n) => +n.toFixed(4)).join(" ");
+          ops += `/FOcr${id} ${size.toFixed(2)} Tf ${tz.toFixed(1)} Tz ${tm} Tm <${hex}> Tj\n`;
+          count++;
+        }
+        ops += "ET Q";
+        const stream = doc.addStream(ops, {});
+        const contents = pageObj.get("Contents");
+        if (contents.isArray()) contents.push(stream);
+        else {
+          const arr = doc.newArray();
+          if (!contents.isNull()) arr.push(contents);
+          arr.push(stream);
+          pageObj.put("Contents", arr);
+        }
+      }
+      return count;
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
+  }
+
+  /** Seçilebilir metni olmayan (büyük olasılıkla taranmış) sayfaların 0 tabanlı sırası. */
+  pagesWithoutText(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.pageCount(); i++) if (this.pageText(i).trim().length <= 5) out.push(i);
+    return out;
+  }
 
   // ---------- serbest çizim (Ink) ----------
   /** Her fırça darbesi bir nokta dizisi (sayfa uzayı, y aşağı). Eklenen çizimin annotation sırasını döndürür; boşsa -1. */
