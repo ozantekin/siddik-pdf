@@ -28,6 +28,9 @@ interface State {
   markupColor: RGB;
   signatureDialog: boolean;
   stampDialog: boolean;
+  protectDialog: boolean;
+  protectedDoc: boolean;
+  passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
@@ -55,6 +58,9 @@ export const useStore = create<State>((set) => ({
   markupColor: [1, 0.92, 0.2],
   signatureDialog: false,
   stampDialog: false,
+  protectDialog: false,
+  protectedDoc: false,
+  passwordPrompt: null,
   pendingSignature: null,
   notice: null,
   dirty: false,

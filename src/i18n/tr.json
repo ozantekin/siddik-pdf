@@ -14,7 +14,7 @@
   "noTextHere": "Burada işaretlenecek metin yok. Metnin üzerinden sürükleyin.",
   "placeSignature": "İmzanın yerleşeceği yere tıklayın. Esc ile vazgeçin.",
   "errInvalid": "Bu dosya geçerli bir PDF değil veya bozuk.",
-  "errPassword": "Bu PDF parola ile korunuyor. Parolalı belgeler henüz desteklenmiyor.",
+  "errPassword": "Bu PDF parola ile korunuyor.",
   "errGeneric": "İşlem tamamlanamadı. Dosya başka bir programda açık olabilir; kapatıp tekrar deneyin.",
   "unsaved": "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacak. Devam edilsin mi?",
   "recover": "Bu dosyanın kurtarılmış (kaydedilmemiş) bir sürümü bulundu. Açılsın mı?",

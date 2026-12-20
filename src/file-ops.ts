@@ -1,4 +1,5 @@
 import { engine } from "./engine-instance";
+import { errorCode } from "./pdf-engine/errors";
 import { t } from "./i18n";
 import { getFs, type OpenedFile } from "./platform/fs";
 import { useStore } from "./store";
@@ -10,7 +11,7 @@ const recoveryKey = (name: string) => `${name}.recovery.pdf`;
 
 function err(e: unknown) {
   console.error(e);
-  const code = (e as { code?: string })?.code;
+  const code = errorCode(e);
   const text = code === "INVALID" ? t("errInvalid") : code === "PASSWORD" ? t("errPassword") : t("errGeneric");
   set({ notice: { kind: "error", text } });
 }
@@ -20,27 +21,41 @@ export const confirmDiscard = () => !useStore.getState().dirty || window.confirm
 export async function loadFile(f: OpenedFile): Promise<void> {
   if (!confirmDiscard()) return;
   const fs = await getFs();
+  let data = f.data;
+  let recovered = false;
   try {
-    let data = f.data;
     const rec = await fs.readRecovery(recoveryKey(f.name));
-    let recovered = false;
     if (rec && window.confirm(t("recover"))) {
       data = rec;
       recovered = true;
     }
-    await engine.open(data);
+  } catch (e) {
+    return err(e);
+  }
+  await openData({ ...f, data }, recovered);
+}
+
+/** Belgeyi motora açar; parola gerekiyorsa parola penceresini gösterir (password ile yeniden çağrılır). */
+export async function openData(f: OpenedFile, recovered: boolean, password?: string): Promise<boolean> {
+  const fs = await getFs();
+  try {
+    await engine.open(f.data, password);
     const sizes = await engine.allPageSizes();
     backedUp = false;
-    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", scrollTo: { page: 0, n: Date.now() } });
-        if (recovered) await engine.markDirty();
+    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", scrollTo: { page: 0, n: Date.now() }, passwordPrompt: null, protectedDoc: await engine.isProtected() });
+    if (recovered) await engine.markDirty();
     requestAnimationFrame(() => {
       const el = document.getElementById("viewer");
       if (el && sizes[0]) set({ zoom: Math.min(1.5, (el.clientWidth - 32) / sizes[0].width) });
     });
     await refreshHistory();
     if (f.path) fs.pushRecent(f.path);
+    return true;
   } catch (e) {
-    err(e);
+    if (errorCode(e) === "PASSWORD") {
+      set({ passwordPrompt: { file: f, recovered, wrong: password !== undefined }, notice: null });
+    } else err(e);
+    return false;
   }
 }
 

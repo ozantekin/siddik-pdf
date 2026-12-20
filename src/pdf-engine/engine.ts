@@ -7,13 +7,8 @@ export type FontLoader = (fileName: string) => Promise<Uint8Array>;
 
 const HISTORY_LIMIT = 50;
 
-export class EngineError extends Error {
-  code: "PASSWORD" | "INVALID" | "NO_DOC";
-  constructor(code: "PASSWORD" | "INVALID" | "NO_DOC", message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+import { EngineError } from "./errors";
+export { EngineError };
 
 export interface EditResult {
   fontFallback?: boolean; // orijinal font istenmişti ama glif eksik
@@ -28,6 +23,8 @@ export class PdfEngine {
   private fontCache = new Map<string, { font: mupdf.Font; ref: mupdf.PDFObject }>();
   private fontData = new Map<string, Uint8Array>();
   private _dirty = false;
+  /** Kaydederken uygulanacak parola (null = korumasız). Açılışta parolalı belge korumalı kalır. */
+  private protection: string | null = null;
 
   private loadFont: FontLoader;
   constructor(loadFont: FontLoader) {
@@ -43,9 +40,12 @@ export class PdfEngine {
       throw new EngineError("INVALID", "Bu dosya geçerli bir PDF değil.");
     }
     if (!(doc instanceof mupdf.PDFDocument)) throw new EngineError("INVALID", "Bu dosya geçerli bir PDF değil.");
-    if (doc.needsPassword() && !doc.authenticatePassword(password ?? "")) {
+    // DİKKAT: MuPDF'te doğrulamadan sonra needsPassword() çağırmak içerik çözmeyi bozuyor; yalnızca bir kez, önce çağır.
+    const encrypted = doc.needsPassword();
+    if (encrypted && !doc.authenticatePassword(password ?? "")) {
       throw new EngineError("PASSWORD", "Bu PDF parola ile korunuyor.");
     }
+    this.protection = encrypted ? (password ?? "") : null;
     this.doc = doc;
     this.undoStack = [];
     this.redoStack = [];
@@ -102,12 +102,25 @@ export class PdfEngine {
    */
   save(): Uint8Array {
     const copy = mupdf.Document.openDocument(this.snapshot(), "application/pdf") as mupdf.PDFDocument;
-    return copy.saveToBuffer("garbage=2,compress").asUint8Array().slice();
+    const enc = this.protection === null ? "" : `,encrypt=aes-256,user-password=${this.protection},owner-password=${this.protection}`;
+    return copy.saveToBuffer("garbage=2,compress" + enc).asUint8Array().slice();
+  }
+
+  isProtected(): boolean {
+    return this.protection !== null;
+  }
+
+  /** Kaydederken uygulanacak parolayı ayarlar; null korumayı kaldırır. Geri al listesine girmez. */
+  setPassword(pw: string | null): void {
+    this.d();
+    if (pw !== null && (pw === "" || /[,=]/.test(pw))) throw new EngineError("INVALID", "Parola boş olamaz ve virgül (,) ile eşittir (=) içeremez.");
+    this.protection = pw;
+    this._dirty = true;
   }
 
   // ---------- geri al / yinele ----------
   private snapshot(): Uint8Array {
-    return this.d().saveToBuffer("").asUint8Array().slice();
+    return this.d().saveToBuffer("encrypt=none").asUint8Array().slice(); // geri al kayıtları açık, parola yalnızca save()'de uygulanır
   }
   private beforeMutation(): void {
     this.undoStack.push(this.snapshot());
