@@ -22,6 +22,7 @@ interface State {
   currentPage: number;
   version: number; // her değişiklikte artar → sayfalar yeniden çizilir
   mode: Mode;
+  sidebar: boolean;
   editing: EditingState | null;
   selection: Selection;
   markupType: MarkupType;
@@ -58,6 +59,7 @@ export const useStore = create<State>((set) => ({
   currentPage: 0,
   version: 0,
   mode: "view",
+  sidebar: true,
   editing: null,
   selection: null,
   markupType: "Highlight",

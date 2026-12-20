@@ -22,7 +22,8 @@ export interface FileSystem {
   clearRecovery(name: string): Promise<void>;
 }
 
-export const isTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+export { isTauri } from "./platform";
+import { isTauri } from "./platform";
 
 export async function getFs(): Promise<FileSystem> {
   if (isTauri()) return (await import("./fs.tauri")).tauriFs;

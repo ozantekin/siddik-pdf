@@ -6,6 +6,9 @@ function detectMac(): boolean {
   return /mac/i.test(n.userAgentData?.platform ?? n.platform ?? "");
 }
 export const isMac: boolean = detectMac();
+export const isTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+/** macOS'ta menü çubuğu işletim sistemine ait; uygulama içi HTML menü gizlenir. */
+export const hasNativeMenu = (): boolean => isMac && isTauri();
 
 /** Dosya yolu karşılaştırma/saklama için tek biçim: Unicode NFC. APFS Türkçe karakterli adları NFD döndürebilir. */
 export const normalizePath = (p: string): string => p.normalize("NFC");

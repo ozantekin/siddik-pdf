@@ -13,25 +13,18 @@ import { deleteMarkup } from "./features/annotate/actions";
 import { PagesGrid } from "./features/pages/PagesGrid";
 import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
-import { cancelEdit, commitEdit } from "./features/edit-text/actions";
+import { cancelEdit } from "./features/edit-text/actions";
 import { confirmDiscard, openDialog, openRecent, startOpenFiles, redo, runSearch, saveFile, startAutosave, stepHit, undo } from "./file-ops";
 import { loadRecent } from "./platform/fs";
 import { installCloseGuard } from "./platform/window";
 import { baseName } from "./platform/platform";
 import { commandFor, shortcutLabel, type CommandId } from "./shortcuts";
+import { fit, runCommand, setMode as setModeCmd, zoomBy } from "./commands";
+import { installNativeBridge } from "./native-bridge";
+import { hasNativeMenu } from "./platform/platform";
 import "./app.css";
 
 const K = (id: CommandId) => shortcutLabel(id);
-
-function fit(kind: "width" | "page") {
-  const { sizes, currentPage, set } = useStore.getState();
-  const el = document.getElementById("viewer");
-  const s = sizes[currentPage];
-  if (!el || !s) return;
-  const w = (el.clientWidth - 32) / s.width;
-  set({ zoom: kind === "width" ? w : Math.min(w, (el.clientHeight - 24) / s.height) });
-}
-const zoomBy = (f: number) => useStore.getState().set({ zoom: Math.min(5, Math.max(0.2, useStore.getState().zoom * f)) });
 
 const recentItems = (): [string, string, () => void][] => {
   const list = loadRecent();
@@ -60,8 +53,9 @@ export default function App() {
 
   useEffect(() => {
     startAutosave();
-    let offOpen = () => {}, offClose = () => {}, dead = false;
+    let offOpen = () => {}, offClose = () => {}, offNative = () => {}, dead = false;
     void startOpenFiles().then((f) => { if (dead) f(); else offOpen = f; });
+    void installNativeBridge().then((f) => { if (dead) f(); else offNative = f; });
     void installCloseGuard(() => useStore.getState().dirty, confirmDiscard).then((f) => { if (dead) f(); else offClose = f; });
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -76,35 +70,15 @@ export default function App() {
         if (arrows[e.key]) { e.preventDefault(); const [dx, dy] = arrows[e.key]; void (st.selection.kind === "image" ? nudgeSelected(dx, dy) : nudgeText(dx, dy)); return; }
       }
       const cmd = commandFor(e);
-      if (!cmd) return;
-      const run = (f: () => void) => { e.preventDefault(); f(); };
-      switch (cmd) {
-        case "open": run(() => void openDialog()); break;
-        case "save": run(() => void saveFile()); break;
-        case "saveAs": run(() => void saveFile(true)); break;
-        case "undo": if (!typing) run(() => void undo()); break;
-        case "redo": if (!typing) run(() => void redo()); break;
-        case "find": run(() => set({ searchOpen: true })); break;
-        case "findNext": run(() => stepHit(1)); break;
-        case "findPrev": run(() => stepHit(-1)); break;
-        case "zoomIn": run(() => zoomBy(1.2)); break;
-        case "zoomOut": run(() => zoomBy(1 / 1.2)); break;
-        case "fitWidth": run(() => fit("width")); break;
-        default: break;
-      }
+      if (!cmd || cmd === "commit") return;
+      e.preventDefault();
+      void runCommand(cmd, "key");
     };
     window.addEventListener("keydown", onKey);
-    return () => { dead = true; offOpen(); offClose(); window.removeEventListener("keydown", onKey); };
+    return () => { dead = true; offOpen(); offClose(); offNative(); window.removeEventListener("keydown", onKey); };
   }, [set]);
 
-  const setMode = async (mode: Mode) => {
-    await commitEdit();
-    set({ mode, notice: null, selection: null });
-    if (mode !== "view") {
-      const info = await (await import("./engine-instance")).engine.pageInfo(useStore.getState().currentPage);
-      if (!info.hasText && mode === "edit-text") set({ notice: { kind: "warn", text: t("scanned") } });
-    }
-  };
+  const setMode = setModeCmd;
   const goto = (p: number) => set({ scrollTo: { page: Math.max(0, Math.min(s.sizes.length - 1, p)), n: Date.now() } });
   const ModeBtn = ({ m, icon, label }: { m: Mode; icon: React.ReactNode; label: string }) => (
     <button className={s.mode === m ? "on" : ""} onClick={() => void setMode(m)} disabled={!s.fileName}>{icon}{label}</button>
@@ -128,7 +102,7 @@ export default function App() {
       <OpenPasswordDialog />
       <ProtectDialog />
       <header>
-        <div className="menubar">
+        <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>
           <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], "-", ...recentItems()]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
@@ -169,7 +143,7 @@ export default function App() {
         {s.searchOpen && <SearchBar />}
       </header>
       <div className="body">
-        {s.fileName && s.mode !== "pages" ? <Thumbs /> : null}
+        {s.fileName && s.sidebar && s.mode !== "pages" ? <Thumbs /> : null}
         {s.fileName && s.mode === "pages" ? <PagesGrid /> : s.fileName ? <Viewer /> : <div className="empty"><FilePlus2 size={48} /><p>{t("empty")}</p></div>}
         <FormatPanel />
       </div>

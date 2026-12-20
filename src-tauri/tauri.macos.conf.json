@@ -1,0 +1,18 @@
+{
+  "productName": "Sıddık PDF",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-",
+      "dmg": {
+        "windowSize": { "width": 600, "height": 400 },
+        "appPosition": { "x": 160, "y": 190 },
+        "applicationFolderPosition": { "x": 440, "y": 190 }
+      }
+    },
+    "fileAssociations": [
+      { "ext": ["pdf"], "name": "PDF Belgesi", "mimeType": "application/pdf", "role": "Editor", "rank": "Alternate" }
+    ]
+  }
+}
