@@ -5,6 +5,9 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Düzeltildi
+- "Metni Düzenle" ile bazı belgelerde ö, ü, ı gibi Türkçe harfler kutucuğa (▯) dönüşüyordu; düzeltildi. Artık belgenin kendi yazı tipi bu harflerle birlikte doğru kullanılıyor.
+
 ### Eklendi
 - Otomatik güncelleme: yeni sürüm çıkınca köşede "Yeni sürüm hazır" bildirimi görünür; siz onaylamadan kurulmaz. **Yardım → Güncellemeleri Denetle** ve **Ayarlar**'dan kapatma seçeneği var.
 - **Yardım → Sorun Bildir…**: masaüstünde zip paketi hazırlar (belge içeriği yok); geliştiriciye WhatsApp/e-postayla gönderilir.

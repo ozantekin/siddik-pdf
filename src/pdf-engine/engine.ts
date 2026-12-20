@@ -16,6 +16,38 @@ export interface EditResult {
   bottom: number;
 }
 
+interface OrigFont { font: mupdf.Font; ref?: mupdf.PDFObject; cid?: Map<string, number>; bytes?: 1 | 2; widthOf?: (code: number) => number }
+
+/** ToUnicode CMap'inden karakter → CID tablosu (yalnızca tek karakterlik eşleşmeler). */
+export function parseToUnicode(cmap: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const uni = (hex: string): string | null => {
+    const cps: number[] = [];
+    for (let i = 0; i < hex.length; i += 4) cps.push(parseInt(hex.slice(i, i + 4), 16));
+    const str = String.fromCodePoint(...cps);
+    return [...str].length === 1 ? str : null;
+  };
+  const put = (cid: number, hex: string) => {
+    const u = uni(hex);
+    if (u && !out.has(u)) out.set(u, cid);
+  };
+  for (const blk of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+    for (const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) put(parseInt(m[1], 16), m[2]);
+  for (const blk of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(\[[^\]]*\]|<[0-9a-fA-F]+>)/g)) {
+      const lo = parseInt(m[1], 16), hi = parseInt(m[2], 16);
+      if (m[3].startsWith("[")) {
+        [...m[3].matchAll(/<([0-9a-fA-F]+)>/g)].forEach((x, i) => put(lo + i, x[1]));
+      } else {
+        const h = m[3].slice(1, -1);
+        const base = parseInt(h.slice(-4), 16);
+        for (let c = lo; c <= hi && c - lo < 65536; c++) put(c, h.slice(0, -4) + (base + c - lo).toString(16).padStart(4, "0"));
+      }
+    }
+  }
+  return out;
+}
+
 export class PdfEngine {
   private doc: mupdf.PDFDocument | null = null;
   private undoStack: Uint8Array[] = [];
@@ -908,12 +940,15 @@ export class PdfEngine {
     return entry;
   }
 
-  /** Sayfadaki orijinal fontu (tam gömülü, subset değil) bulur; tüm karakterleri içeriyorsa döndürür. */
   /**
    * Orijinal fontu yalnızca güvenle kullanılabiliyorsa döndürür. Font programı subset olabilir (ad
-   * öneki olmasa bile), bu yüzden yeni metindeki her karakter bu fontla bu sayfada zaten yazılmış olmalı.
+   * öneki olmasa bile). İki yol:
+   *  - Type0/Identity-H (CID) fontlar: ToUnicode tablosundan "karakter → CID" çıkarılır ve sayfadaki
+   *    gerçek font nesnesi kullanılır; font programında olan her karakter (ö, ü, ı…) doğru yazılır.
+   *  - Diğerleri: yeni metindeki her karakter bu fontla sayfada zaten yazılmış olmalı ve fontun
+   *    kod tablosunda gerçek bir glif (≠ .notdef) karşılığı bulunmalı.
    */
-  private findOriginalFont(pageIndex: number, name: string, text: string): mupdf.Font | null {
+  private findOriginalFont(pageIndex: number, name: string, text: string): OrigFont | null {
     let found: mupdf.Font | null = null;
     const used = new Set<string>();
     this.page(pageIndex).toStructuredText("preserve-spans").walk({
@@ -925,24 +960,78 @@ export class PdfEngine {
     });
     const f = found as mupdf.Font | null;
     if (!f) return null;
-    for (const ch of text) if (/\S/.test(ch) && !used.has(ch)) return null;
-    return f;
+    const chars = [...text].filter((ch) => /\S/.test(ch));
+    const cf = this.codeFontOf(pageIndex, name, f);
+    if (cf) {
+      // Karakter hem font tablosunda olmalı hem de bu fontla bu sayfada gerçekten çizilmiş olmalı (glifin programda bulunduğundan emin olmak için).
+      if (chars.every((ch) => cf.cid.has(ch) && used.has(ch))) return { font: f, ...cf };
+      return null;
+    }
+    for (const ch of chars) {
+      if (!used.has(ch)) return null;
+      if (f.encodeCharacter(ch.codePointAt(0)!) === 0) return null; // font programında bu karakter için glif yok → kutucuk çıkardı
+    }
+    return { font: f };
   }
 
-  private measure(font: mupdf.Font, text: string, size: number): number {
+  /**
+   * Sayfa kaynaklarındaki gerçek font nesnesi + ToUnicode'dan çıkarılan karakter→kod tablosu.
+   * Type0/Identity-H (2 baytlık CID) ve ToUnicode'lu basit TrueType/Type1 (1 baytlık kod) fontlar desteklenir.
+   * Genişlikler PDF'in kendi tablosundan (basit font: Widths; Type0: gömülü program) alınır.
+   */
+  private codeFontOf(pageIndex: number, name: string, font: mupdf.Font): { ref: mupdf.PDFObject; cid: Map<string, number>; bytes: 1 | 2; widthOf: (code: number) => number } | null {
+    try {
+      const fonts = this.page(pageIndex).getObject().get("Resources").get("Font");
+      if (!fonts || fonts.isNull()) return null;
+      let hit: mupdf.PDFObject | null = null;
+      fonts.forEach((val: mupdf.PDFObject) => {
+        if (hit) return;
+        const d = val.resolve();
+        if (d.get("BaseFont").isName() && d.get("BaseFont").asName() === name) hit = val;
+      });
+      if (!hit) return null;
+      const d = (hit as mupdf.PDFObject).resolve();
+      const tu = d.get("ToUnicode");
+      if (tu.isNull() || !tu.isStream()) return null;
+      const map = parseToUnicode(Buffer.from(tu.readStream().asUint8Array()).toString("latin1"));
+      if (!map.size) return null;
+      const sub = d.get("Subtype").asName();
+      if (sub === "Type0") {
+        const enc = d.get("Encoding");
+        if (!enc.isName() || enc.asName() !== "Identity-H") return null;
+        return { ref: hit, cid: map, bytes: 2, widthOf: (c) => font.advanceGlyph(c) };
+      }
+      if (sub === "TrueType" || sub === "Type1") {
+        const first = d.get("FirstChar").asNumber();
+        const widths = d.get("Widths");
+        if (widths.isNull() || !widths.isArray()) return null;
+        const w: number[] = [];
+        for (let i = 0; i < widths.length; i++) w.push(widths.get(i).asNumber());
+        for (const code of map.values()) if (code > 255) return null;
+        const missing = d.get("FontDescriptor").get("MissingWidth");
+        const miss = missing.isNumber() ? missing.asNumber() : 0;
+        return { ref: hit, cid: map, bytes: 1, widthOf: (c) => (c >= first && c - first < w.length ? w[c - first] : miss) / 1000 };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  private measure(font: mupdf.Font, text: string, size: number, adv?: (ch: string) => number): number {
     let w = 0;
-    for (const ch of text) w += font.advanceGlyph(font.encodeCharacter(ch.codePointAt(0)!)) * size;
+    for (const ch of text) w += (adv ? adv(ch) : font.advanceGlyph(font.encodeCharacter(ch.codePointAt(0)!))) * size;
     return w;
   }
 
-  private wrap(font: mupdf.Font, text: string, size: number, maxW: number): { text: string; last: boolean }[] {
+  private wrap(font: mupdf.Font, text: string, size: number, maxW: number, enc?: (ch: string) => number): { text: string; last: boolean }[] {
     const out: { text: string; last: boolean }[] = [];
     for (const para of text.split("\n")) {
       const start = out.length;
       let cur = "";
       for (const word of para.split(/( )/)) {
         const t = cur + word;
-        if (cur && this.measure(font, t.trimEnd(), size) > maxW) {
+        if (cur && this.measure(font, t.trimEnd(), size, enc) > maxW) {
           out.push({ text: cur.trimEnd(), last: false });
           cur = word.trimStart();
         } else cur = t;
@@ -953,16 +1042,20 @@ export class PdfEngine {
     return out;
   }
 
-  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle, orig?: mupdf.Font | null): Promise<EditResult> {
+  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle, orig?: OrigFont | null): Promise<EditResult> {
     const doc = this.d();
     const page = this.page(pageIndex);
     let font: mupdf.Font;
     let ref: mupdf.PDFObject;
     if (orig) {
-      font = orig;
-      ref = doc.addFont(orig);
+      font = orig.font;
+      ref = orig.ref ?? doc.addFont(orig.font);
     } else ({ font, ref } = await this.getFont(st.fontKey, st.bold, st.italic));
-    const lines = this.wrap(font, text, st.size, width);
+    const cidMap = orig?.cid;
+    const code = (ch: string): number => (cidMap ? (cidMap.get(ch) ?? 0) : font.encodeCharacter(ch.codePointAt(0)!));
+    const enc = cidMap && orig?.widthOf ? (ch: string) => orig.widthOf!(code(ch)) : undefined;
+    const digits = (orig?.bytes ?? 2) * 2;
+    const lines = this.wrap(font, text, st.size, width, enc);
     const step = st.size * st.lineHeight;
     const inv = mupdf.Matrix.invert(page.getTransform());
 
@@ -982,22 +1075,22 @@ export class PdfEngine {
 
     const [r, g, b] = st.color;
     let ops = `q ${r} ${g} ${b} rg\n`;
-    const hexOf = (str: string) => [...str].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
+    const hexOf = (str: string) => [...str].map((ch) => code(ch).toString(16).padStart(digits, "0")).join("");
     const tm = (px: number, py: number) => mupdf.Matrix.concat([1, 0, 0, -1, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
     lines.forEach((l, i) => {
       const ln = l.text;
       if (!ln) return;
       const py = baseline + i * step;
-      const w = this.measure(font, ln, st.size);
+      const w = this.measure(font, ln, st.size, enc);
       const justify = st.align === "justify" && !l.last && ln.includes(" ");
       const dx = st.align === "center" ? (width - w) / 2 : st.align === "right" ? width - w : 0;
       if (justify) {
         const words = ln.split(" ");
-        const gap = (width - words.reduce((n, wd) => n + this.measure(font, wd, st.size), 0)) / (words.length - 1);
+        const gap = (width - words.reduce((n, wd) => n + this.measure(font, wd, st.size, enc), 0)) / (words.length - 1);
         let cx = x;
         for (const wd of words) {
           if (wd) ops += `BT /${fname} ${st.size} Tf ${tm(cx, py)} Tm <${hexOf(wd)}> Tj ET\n`;
-          cx += this.measure(font, wd, st.size) + gap;
+          cx += this.measure(font, wd, st.size, enc) + gap;
         }
       } else {
         ops += `BT /${fname} ${st.size} Tf ${tm(x + dx, py)} Tm <${hexOf(ln)}> Tj ET\n`;
@@ -1038,7 +1131,7 @@ export class PdfEngine {
   async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, offset?: { dx: number; dy: number }): Promise<EditResult> {
     this.beforeMutation();
     try {
-      let orig: mupdf.Font | null = null;
+      let orig: OrigFont | null = null;
       if (style.originalFont) orig = this.findOriginalFont(pageIndex, style.originalFont, newText);
       this.removeText(pageIndex, block.lines.map((l) => l.bbox));
       const first = block.lines[0];
