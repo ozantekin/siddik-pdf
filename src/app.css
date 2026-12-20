@@ -89,3 +89,8 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .dlg .form input:not([type=checkbox]), .dlg .form select { padding: 5px 7px; border: 1px solid #bbc; border-radius: 4px; }
 .dlg .row button.on { background: #d6e4ff; border-color: #1a73e8; }
 .dlg .err { color: #b00020; margin: 8px 0 0; }
+
+.levels { display: grid; gap: 6px; margin: 10px 0; }
+.level { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid #ccd; border-radius: 6px; cursor: pointer; }
+.level.on { border-color: #1a73e8; background: #eef4ff; }
+.est { font-weight: 600; min-height: 1.4em; }

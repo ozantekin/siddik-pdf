@@ -29,6 +29,7 @@ interface State {
   signatureDialog: boolean;
   stampDialog: boolean;
   protectDialog: boolean;
+  compressDialog: boolean;
   protectedDoc: boolean;
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
@@ -59,6 +60,7 @@ export const useStore = create<State>((set) => ({
   signatureDialog: false,
   stampDialog: false,
   protectDialog: false,
+  compressDialog: false,
   protectedDoc: false,
   passwordPrompt: null,
   pendingSignature: null,

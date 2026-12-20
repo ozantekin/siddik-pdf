@@ -96,3 +96,10 @@ export interface PageNumberOptions {
   skipFirst: boolean;
   color: RGB;
 }
+
+export type CompressLevel = "small" | "balanced" | "high";
+export interface CompressResult {
+  before: number; // bayt
+  after: number;
+  images: number; // yeniden sıkıştırılan görsel sayısı
+}

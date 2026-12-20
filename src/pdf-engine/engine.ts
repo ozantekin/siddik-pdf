@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -102,8 +102,7 @@ export class PdfEngine {
    */
   save(): Uint8Array {
     const copy = mupdf.Document.openDocument(this.snapshot(), "application/pdf") as mupdf.PDFDocument;
-    const enc = this.protection === null ? "" : `,encrypt=aes-256,user-password=${this.protection},owner-password=${this.protection}`;
-    return copy.saveToBuffer("garbage=2,compress" + enc).asUint8Array().slice();
+    return PdfEngine.serialize(copy, this.protection);
   }
 
   isProtected(): boolean {
@@ -556,6 +555,84 @@ export class PdfEngine {
     page.update();
   }
 
+
+
+  // ---------- sıkıştırma ----------
+  private static readonly LEVELS: Record<CompressLevel, { maxSide: number; quality: number }> = {
+    small: { maxSide: 1200, quality: 50 },
+    balanced: { maxSide: 1800, quality: 70 },
+    high: { maxSide: 2800, quality: 85 },
+  };
+
+  /** Görselleri küçültüp JPEG olarak yeniden yazar; yalnızca küçülenleri değiştirir. Dönüş: değişen görsel sayısı. */
+  private static recompressImages(doc: mupdf.PDFDocument, level: CompressLevel): number {
+    const { maxSide, quality } = PdfEngine.LEVELS[level];
+    let changed = 0;
+    const n = doc.countObjects();
+    for (let i = 1; i < n; i++) {
+      try {
+        const obj = doc.newIndirect(i);
+        if (!obj.isStream()) continue;
+        const sub = obj.get("Subtype");
+        if (!sub.isName() || sub.asName() !== "Image") continue;
+        if (obj.get("ImageMask").isBoolean?.() && obj.get("ImageMask").asBoolean()) continue;
+        const bpc = obj.get("BitsPerComponent");
+        if (bpc.isNumber() && bpc.asNumber() === 1) continue;
+        const filter = obj.get("Filter");
+        if (filter.isName() && ["JBIG2Decode", "CCITTFaxDecode", "JPXDecode"].includes(filter.asName())) continue;
+        if (!obj.get("Mask").isNull()) continue; // renk anahtarı maskesi: görünüm bozulabilir
+        const rawLen = obj.readRawStream().length;
+        const img = doc.loadImage(doc.newIndirect(i));
+        const w = img.getWidth(), h = img.getHeight();
+        if (w < 64 || h < 64) continue;
+        const gray = img.getNumberOfComponents() === 1;
+        const sc = Math.min(1, maxSide / Math.max(w, h));
+        const tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
+        const cs = gray ? mupdf.ColorSpace.DeviceGray : mupdf.ColorSpace.DeviceRGB;
+        const pix = new mupdf.Pixmap(cs, [0, 0, tw, th], false);
+        pix.clear(255);
+        const dev = new mupdf.DrawDevice(mupdf.Matrix.identity, pix);
+        dev.fillImage(img, [tw, 0, 0, th, 0, 0], 1); // birim kare -> pikseller (y: görüntü uzayı)
+        dev.close();
+        const jpg = pix.asJPEG(quality, false).slice();
+        if (jpg.length >= rawLen * 0.9) continue; // kazanç yok
+        obj.put("Filter", doc.newName("DCTDecode"));
+        obj.put("Width", doc.newInteger(tw));
+        obj.put("Height", doc.newInteger(th));
+        obj.put("BitsPerComponent", doc.newInteger(8));
+        obj.put("ColorSpace", doc.newName(gray ? "DeviceGray" : "DeviceRGB"));
+        obj.delete("DecodeParms");
+        obj.delete("Decode");
+        obj.writeRawStream(jpg);
+        changed++;
+      } catch {
+        // tek bir görselde sorun olursa onu atla, belgeyi bozma
+      }
+    }
+    return changed;
+  }
+
+  private static serialize(doc: mupdf.PDFDocument, protection: string | null): Uint8Array {
+    const enc = protection === null ? "" : `,encrypt=aes-256,user-password=${protection},owner-password=${protection}`;
+    return doc.saveToBuffer("garbage=4,compress" + enc).asUint8Array().slice();
+  }
+
+  /** Belgeyi değiştirmeden, seçilen düzeyle kaydedilecek yaklaşık boyutu hesaplar. */
+  estimateCompression(level: CompressLevel): CompressResult {
+    const before = this.save().length;
+    const copy = mupdf.Document.openDocument(this.snapshot(), "application/pdf") as mupdf.PDFDocument;
+    const images = PdfEngine.recompressImages(copy, level);
+    const after = PdfEngine.serialize(copy, this.protection).length;
+    return { before, after: Math.min(after, before), images };
+  }
+
+  compress(level: CompressLevel): CompressResult {
+    const before = this.save().length;
+    this.beforeMutation();
+    const images = PdfEngine.recompressImages(this.d(), level);
+    const after = Math.min(this.save().length, before);
+    return { before, after, images };
+  }
 
   // ---------- filigran ve sayfa numarası ----------
   /** Sayfaya (görüntü uzayında, y aşağı) döndürülebilir, saydam metin damgası ekler. */

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Lock, Stamp, FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { Minimize2, Lock, Stamp, FormInput, FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
 import { Thumbs } from "./features/viewer/Thumbs";
 import { OpenPasswordDialog, ProtectDialog } from "./features/password/PasswordDialogs";
+import { CompressDialog } from "./features/compress/CompressDialog";
 import { StampDialog } from "./features/stamp/StampDialog";
 import { SignatureDialog } from "./features/signature/SignatureDialog";
 import { deleteMarkup } from "./features/annotate/actions";
@@ -113,6 +114,7 @@ export default function App() {
     >
       <SignatureDialog />
       <StampDialog />
+      <CompressDialog />
       <OpenPasswordDialog />
       <ProtectDialog />
       <header>
@@ -139,6 +141,7 @@ export default function App() {
           <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
           <button onClick={() => set({ stampDialog: true })} disabled={!s.fileName} data-testid="stampbtn"><Stamp size={16} />Filigran / Sayfa No</button>
           <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
+          <button onClick={() => set({ compressDialog: true })} disabled={!s.fileName} data-testid="compressbtn"><Minimize2 size={16} />Sıkıştır</button>
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />
           <span className="sep" />
           <button onClick={() => zoomBy(1 / 1.2)} title={t("zoomOut")}><ZoomOut size={16} /></button>
