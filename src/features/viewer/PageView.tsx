@@ -4,6 +4,8 @@ import { useStore } from "../../store";
 import type { ImageObj, TextBlock } from "../../pdf-engine/text-model";
 import { ImageBox } from "../edit-image/ImageBox";
 import { TextEditor } from "../edit-text/TextEditor";
+import { MarkupLayer } from "../annotate/MarkupLayer";
+import { placeSignature } from "../signature/actions";
 import { startEdit } from "../edit-text/actions";
 
 const GAP = 12;
@@ -66,9 +68,14 @@ export function PageView({ index, width, height }: { index: number; width: numbe
       ref={ref}
       data-page={index}
       className="page"
-      style={{ width: width * zoom, height: height * zoom, marginBottom: GAP, cursor: mode === "add-text" ? "text" : "default" }}
+      style={{ width: width * zoom, height: height * zoom, marginBottom: GAP, cursor: mode === "add-text" ? "text" : mode === "place-signature" ? "crosshair" : "default" }}
       onClick={(e) => {
         if (mode === "edit-text") set({ selection: null });
+        if (mode === "place-signature") {
+          const r0 = ref.current!.getBoundingClientRect();
+          void placeSignature(index, (e.clientX - r0.left) / zoom, (e.clientY - r0.top) / zoom);
+          return;
+        }
         if (mode !== "add-text") return;
         const r = ref.current!.getBoundingClientRect();
         void startEdit(index, null, { x: (e.clientX - r.left) / zoom, y: (e.clientY - r.top) / zoom });
@@ -101,6 +108,7 @@ export function PageView({ index, width, height }: { index: number; width: numbe
           );
         })}
       {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} />)}
+      {mode === "markup" && <MarkupLayer page={index} />}
       {editing?.page === index && <TextEditor />}
     </div>
   );

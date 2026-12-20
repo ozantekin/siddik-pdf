@@ -55,3 +55,10 @@ c.setFont("LibSans", 12); c.drawString(72, H-80, "Görselli belge: şğıİöü�
 c.drawImage("tests/fixtures/logo.png", 100, H-300, width=200, height=100)
 c.showPage(); c.setFont("LibSans", 12); c.drawString(72, H-80, "İkinci sayfa"); c.showPage()
 c.setFont("LibSans", 12); c.drawString(72, H-80, "Üçüncü sayfa"); c.save()
+
+# 6) Saydam imza PNG (RGBA)
+sig = Image.new("RGBA", (240, 90), (0, 0, 0, 0))
+from PIL import ImageDraw
+d = ImageDraw.Draw(sig)
+d.line([(10, 70), (50, 15), (80, 70), (120, 20), (160, 75), (230, 30)], fill=(10, 30, 140, 255), width=5)
+sig.save("tests/fixtures/sig.png")

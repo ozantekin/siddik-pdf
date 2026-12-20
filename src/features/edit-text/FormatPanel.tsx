@@ -2,13 +2,14 @@ import { t } from "../../i18n";
 import { useStore } from "../../store";
 import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
 import { commitEdit } from "./actions";
+import { MarkupPanel } from "../annotate/MarkupPanel";
 import { ImagePanel } from "../edit-image/ImagePanel";
 
 const hex = (c: number[]) => "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
 const unhex = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
 export function FormatPanel() {
-  const { editing, notice, set, selection } = useStore();
+  const { editing, notice, set, selection, mode } = useStore();
   const up = (p: Partial<TextStyle>) => {
     if (!editing) return;
     // Font/kalın/italik elle değişirse orijinal font artık kullanılmaz.
@@ -17,8 +18,8 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
-      {selection?.kind === "image" ? null : !editing ? (
+      {mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "markup" || selection?.kind === "image" ? null : !editing ? (
         <p className="hint">{t("format.hint")}</p>
       ) : (
         <>

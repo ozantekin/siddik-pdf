@@ -57,3 +57,12 @@ export interface ImageObj {
   width: number; // piksel
   height: number;
 }
+
+export type MarkupType = "Highlight" | "Underline" | "StrikeOut";
+
+export interface MarkupObj {
+  index: number; // sayfa annotation listesindeki sıra
+  type: MarkupType;
+  color: RGB;
+  rects: Rect[]; // sayfa uzayı (y aşağı)
+}

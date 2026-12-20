@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, FolderOpen, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { FilePlus2, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
 import { Thumbs } from "./features/viewer/Thumbs";
+import { SignatureDialog } from "./features/signature/SignatureDialog";
+import { deleteMarkup } from "./features/annotate/actions";
 import { PagesGrid } from "./features/pages/PagesGrid";
 import { addImageFromDialog, deleteSelected, nudgeSelected, nudgeText } from "./features/edit-image/actions";
 import { FormatPanel } from "./features/edit-text/FormatPanel";
@@ -57,7 +59,9 @@ export default function App() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
       const st = useStore.getState();
-      if (!typing && st.selection && !st.editing && st.mode === "edit-text") {
+      if (e.key === "Escape" && st.mode === "place-signature") { set({ mode: "view", pendingSignature: null, notice: null }); return; }
+      if (!typing && st.selection?.kind === "markup" && st.mode === "markup" && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); void deleteMarkup(); return; }
+      if (!typing && st.selection && st.selection.kind !== "markup" && !st.editing && st.mode === "edit-text") {
         const step = e.shiftKey ? 10 : 1;
         const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
         if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void deleteSelected(); return; }
@@ -105,6 +109,7 @@ export default function App() {
         if (f && f.name.toLowerCase().endsWith(".pdf") && confirmDiscard()) await loadFile({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
       }}
     >
+      <SignatureDialog />
       <header>
         <div className="menubar">
           <strong>{t("app")}</strong>
@@ -124,6 +129,8 @@ export default function App() {
           <ModeBtn m="edit-text" icon={<TextCursorInput size={16} />} label={t("mode.editText")} />
           <ModeBtn m="add-text" icon={<Type size={16} />} label={t("mode.addText")} />
           <button onClick={() => void addImageFromDialog()} disabled={!s.fileName}><ImageIcon size={16} />{t("mode.addImage")}</button>
+          <ModeBtn m="markup" icon={<Highlighter size={16} />} label={t("mode.markup")} />
+          <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />
           <span className="sep" />
           <button onClick={() => zoomBy(1 / 1.2)} title={t("zoomOut")}><ZoomOut size={16} /></button>

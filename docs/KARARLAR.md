@@ -7,3 +7,6 @@
 - Faz 2: mevcut görseller içerikten düzenlenmez; redaction ile kaldırılıp aynı `fz_image` (JPEG yeniden sıkıştırılmaz) yeni ctm ile eklenir. Döndürme/yansıma ctm'de korunur.
 - Metin bloğu tek tıkla seçilir, çift tıkla düzenlenir (Delete/ok tuşları seçili nesneye uygulanır).
 - Sayfa işlemleri (döndür/sil/sırala/ekle/birleştir) tek bir geri al adımıdır; tüm sayfalar silinemez.
+- Faz 3: vurgulama/altını çiz/üstünü çiz PDF annotation olarak saklanır (QuadPoints stext uzayında); seçilebilir metin ve arama bozulmaz. İşaretler yalnızca Vurgula modunda tıklanıp silinir.
+- İmza: tarayıcı/WebView localStorage'da saydam PNG (en çok 6) olarak yerel saklanır, hiçbir yere gönderilmez. Yerleştirilen imza normal görsel nesnesidir (taşı/boyutlandır/sil). Bu bir görsel imzadır, dijital (kriptografik) imza değildir.
+- Worker WASM'ı en üst düzey await ile başladığı için istemci "siddik-engine-ready" iletisini bekler (aksi halde ilk çağrılar kaybolup açılış takılabiliyordu).

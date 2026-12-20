@@ -10,3 +10,6 @@ async function loadFont(file: string): Promise<Uint8Array> {
 }
 
 Comlink.expose(new PdfEngine(loadFont));
+// MuPDF WASM'ı en üst düzey `await` ile başlar; bu satıra gelinceye dek gelen mesajlar kaybolabilir.
+// İstemci bu "hazır" iletisini bekledikten sonra çağrı yapar.
+postMessage("siddik-engine-ready");

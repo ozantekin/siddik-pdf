@@ -1,9 +1,9 @@
 import { create } from "zustand";
-import type { Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
+import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
-export type Mode = "view" | "edit-text" | "add-text" | "pages";
+export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature";
 
-export type Selection = { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
+export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
 
 export interface EditingState {
   page: number;
@@ -24,6 +24,10 @@ interface State {
   mode: Mode;
   editing: EditingState | null;
   selection: Selection;
+  markupType: MarkupType;
+  markupColor: RGB;
+  signatureDialog: boolean;
+  pendingSignature: { dataUrl: string; w: number; h: number } | null;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
   styleTouched: boolean;
@@ -46,6 +50,10 @@ export const useStore = create<State>((set) => ({
   mode: "view",
   editing: null,
   selection: null,
+  markupType: "Highlight",
+  markupColor: [1, 0.92, 0.2],
+  signatureDialog: false,
+  pendingSignature: null,
   notice: null,
   dirty: false,
   styleTouched: false,

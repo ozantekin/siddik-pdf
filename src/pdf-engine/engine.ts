@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { Align, ImageObj, Matrix6, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -434,6 +434,58 @@ export class PdfEngine {
     this.placeImage(pageIndex, img, [w, 0, 0, h, x0 + (bw - w) / 2, y0 + (bh - h) / 2]);
     const all = this.getImages(pageIndex);
     return all[all.length - 1];
+  }
+
+
+  // ---------- işaretleme (vurgula / altını çiz / üstünü çiz) ----------
+  private static readonly MARKUP: string[] = ["Highlight", "Underline", "StrikeOut"];
+
+  /** İki nokta (sayfa uzayı) arasındaki metni işaretler. Seçilen metin yoksa 0 döner. */
+  addMarkup(pageIndex: number, type: MarkupType, p: [number, number], q: [number, number], color: RGB): number {
+    const quads = this.page(pageIndex).toStructuredText("").highlight(p, q, 1000);
+    if (!quads.length) return 0;
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation(type);
+    a.setQuadPoints(quads);
+    a.setColor(color);
+    if (type === "Highlight") a.setOpacity(0.45);
+    a.setCreationDate(new Date());
+    a.update();
+    return quads.length;
+  }
+
+  getMarkups(pageIndex: number): MarkupObj[] {
+    const out: MarkupObj[] = [];
+    this.page(pageIndex)
+      .getAnnotations()
+      .forEach((a, index) => {
+        const type = a.getType();
+        if (!PdfEngine.MARKUP.includes(type)) return;
+        const c = a.getColor();
+        out.push({
+          index,
+          type: type as MarkupType,
+          color: c.length >= 3 ? ([c[0], c[1], c[2]] as RGB) : ([1, 1, 0] as RGB),
+          rects: a.getQuadPoints().map((qd) => {
+            const xs = [qd[0], qd[2], qd[4], qd[6]];
+            const ys = [qd[1], qd[3], qd[5], qd[7]];
+            return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Rect;
+          }),
+        });
+      });
+    return out;
+  }
+
+  deleteMarkup(pageIndex: number, index: number): boolean {
+    const page = this.page(pageIndex);
+    const a = page.getAnnotations()[index];
+    if (!a || !PdfEngine.MARKUP.includes(a.getType())) return false;
+    this.beforeMutation();
+    const page2 = this.page(pageIndex);
+    page2.deleteAnnotation(page2.getAnnotations()[index]);
+    page2.update();
+    return true;
   }
 
   // ---------- metin yazma ----------

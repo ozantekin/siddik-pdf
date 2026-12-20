@@ -61,7 +61,7 @@ export function rotateSelected(dir: 1 | -1): Promise<void> {
 
 export async function deleteSelected(): Promise<void> {
   const sel = useStore.getState().selection;
-  if (!sel) return;
+  if (!sel || sel.kind === "markup") return;
   try {
     if (sel.kind === "image") await engine.deleteImage(sel.page, sel.index);
     else await engine.editBlock(sel.page, sel.block, "", await engine.styleOf(sel.block.lines[0]));
