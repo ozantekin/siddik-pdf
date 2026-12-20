@@ -28,6 +28,14 @@ if (sh(`git tag -l ${tag}`)) fail(`${tag} etiketi zaten var.`);
 console.log(`\nSürüm: ${pkg.version} → ${next}${isPrerelease(next) ? "  (deneme sürümü: 'en son' bağlantılarını etkilemez)" : ""}`);
 console.log("\nSürüm notları:\n" + unreleasedBody(md).split("\n").map((l) => "  " + l).join("\n"));
 
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+let ans = "h";
+try { ans = (await rl.question(`\n${tag} yayınlanacak. Devam edilsin mi? (e/h) `)).trim().toLowerCase(); } catch { /* girdi kapandı = hayır */ }
+rl.close();
+if (ans !== "e") {
+  console.log("\nVazgeçildi. Hiçbir değişiklik yapılmadı.\n");
+  process.exit(0);
+}
 pkg.version = next;
 fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
 if (fs.existsSync("package-lock.json")) {
@@ -39,14 +47,6 @@ if (fs.existsSync("package-lock.json")) {
 syncVersion();
 if (!isPrerelease(next)) fs.writeFileSync("CHANGELOG.md", releaseChangelog(md, next, new Date().toISOString().slice(0, 10)));
 
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-const ans = (await rl.question(`\n${tag} yayınlanacak. Devam edilsin mi? (e/h) `)).trim().toLowerCase();
-rl.close();
-if (ans !== "e") {
-  sh("git checkout -- .");
-  console.log("\nVazgeçildi. Hiçbir değişiklik yapılmadı.\n");
-  process.exit(0);
-}
 sh("git add -A");
 sh(`git commit -m "chore(release): ${tag}"`);
 sh(`git tag -a ${tag} -m "Sıddık PDF ${next}"`);
