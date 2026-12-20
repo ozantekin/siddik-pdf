@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -541,6 +541,87 @@ export class PdfEngine {
     }
     w.update();
     page.update();
+  }
+
+
+  // ---------- filigran ve sayfa numarası ----------
+  /** Sayfaya (görüntü uzayında, y aşağı) döndürülebilir, saydam metin damgası ekler. */
+  private async stamp(pageIndex: number, text: string, o: { size: number; color: [number, number, number]; opacity: number; angle: number; x: number; y: number; anchor: "l" | "c" | "r" | "mid"; bold?: boolean }): Promise<void> {
+    const doc = this.d();
+    const page = this.page(pageIndex);
+    const { font, ref } = await this.getFont("sans", !!o.bold, false);
+    const w = this.measure(font, text, o.size);
+    const th = (o.angle * Math.PI) / 180;
+    const c = Math.cos(th), s = Math.sin(th);
+    const ox = o.anchor === "l" ? 0 : o.anchor === "r" ? -w : -w / 2;
+    const oy = o.anchor === "mid" ? -o.size * 0.35 : 0; // yukarı yönde kayma
+    // görüntü uzayı: x ekseni (c,-s), yukarı ekseni (-s,-c)
+    const px = o.x + ox * c + oy * -s;
+    const py = o.y + ox * -s + oy * -c;
+    const inv = mupdf.Matrix.invert(page.getTransform());
+    const tm = mupdf.Matrix.concat([c, -s, -s, -c, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
+    const id = doc.countObjects();
+    const pageObj = page.getObject();
+    let res = pageObj.get("Resources");
+    if (res.isNull()) { res = doc.newDictionary(); pageObj.put("Resources", res); }
+    let fonts = res.get("Font");
+    if (fonts.isNull()) { fonts = doc.newDictionary(); res.put("Font", fonts); }
+    fonts.put(`FSt${id}`, ref);
+    let gs = res.get("ExtGState");
+    if (gs.isNull()) { gs = doc.newDictionary(); res.put("ExtGState", gs); }
+    const g = doc.newDictionary();
+    g.put("ca", doc.newReal(o.opacity));
+    g.put("CA", doc.newReal(o.opacity));
+    gs.put(`GSt${id}`, g);
+    const hex = [...text].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
+    const [r, gg, b] = o.color;
+    const ops = `q /GSt${id} gs ${r} ${gg} ${b} rg BT /FSt${id} ${o.size} Tf ${tm} Tm <${hex}> Tj ET Q`;
+    const stream = doc.addStream(ops, {});
+    const contents = pageObj.get("Contents");
+    if (contents.isArray()) contents.push(stream);
+    else {
+      const arr = doc.newArray();
+      if (!contents.isNull()) arr.push(contents);
+      arr.push(stream);
+      pageObj.put("Contents", arr);
+    }
+  }
+
+  async addWatermark(pages: number[], o: WatermarkOptions): Promise<void> {
+    if (!o.text.trim() || !pages.length) return;
+    this.beforeMutation();
+    try {
+      for (const p of pages) {
+        const [x0, y0, x1, y1] = this.page(p).getBounds();
+        await this.stamp(p, o.text, { size: o.size, color: o.color, opacity: o.opacity, angle: o.angle, x: (x0 + x1) / 2, y: (y0 + y1) / 2, anchor: "mid", bold: true });
+      }
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
+  }
+
+  async addPageNumbers(pages: number[], o: PageNumberOptions): Promise<void> {
+    if (!pages.length) return;
+    this.beforeMutation();
+    try {
+      const total = this.pageCount();
+      for (const p of pages) {
+        if (o.skipFirst && p === 0) continue;
+        const [x0, y0, x1, y1] = this.page(p).getBounds();
+        const m = 28;
+        const [v, h] = o.position.split("-") as ["top" | "bottom", "left" | "center" | "right"];
+        const x = h === "left" ? x0 + m : h === "right" ? x1 - m : (x0 + x1) / 2;
+        const y = v === "top" ? y0 + m : y1 - m;
+        const text = o.format.replaceAll("{n}", String(p + o.start)).replaceAll("{N}", String(total + o.start - 1));
+        await this.stamp(p, text, { size: o.size, color: o.color, opacity: 1, angle: 0, x, y, anchor: h === "left" ? "l" : h === "right" ? "r" : "c" });
+      }
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
   }
 
   // ---------- metin yazma ----------

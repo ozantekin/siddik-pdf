@@ -82,3 +82,10 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .ffield { position: absolute; pointer-events: auto; box-sizing: border-box; background: #1a73e822; border: 1px solid #1a73e8; border-radius: 2px; padding: 0 3px; font-family: inherit; color: #000; resize: none; }
 .ffield:focus { background: #fff; outline: 2px solid #1a73e8; }
 .fcheck { appearance: auto; padding: 0; margin: 0; cursor: pointer; }
+
+.dlg .form { display: grid; gap: 8px; }
+.dlg .form label { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.dlg .form label.chk { display: flex; gap: 6px; }
+.dlg .form input:not([type=checkbox]), .dlg .form select { padding: 5px 7px; border: 1px solid #bbc; border-radius: 4px; }
+.dlg .row button.on { background: #d6e4ff; border-color: #1a73e8; }
+.dlg .err { color: #b00020; margin: 8px 0 0; }

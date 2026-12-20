@@ -79,3 +79,20 @@ export interface FormField {
   readOnly: boolean;
   maxLen: number; // 0 = sınırsız
 }
+
+export interface WatermarkOptions {
+  text: string;
+  size: number; // pt
+  color: RGB;
+  opacity: number; // 0..1
+  angle: number; // derece, saat yönünün tersi
+}
+export type NumberPosition = "bottom-center" | "bottom-right" | "bottom-left" | "top-center" | "top-right" | "top-left";
+export interface PageNumberOptions {
+  format: string; // {n} sayfa no, {N} toplam
+  position: NumberPosition;
+  size: number;
+  start: number; // ilk sayfanın numarası
+  skipFirst: boolean;
+  color: RGB;
+}

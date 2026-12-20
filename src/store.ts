@@ -27,6 +27,7 @@ interface State {
   markupType: MarkupType;
   markupColor: RGB;
   signatureDialog: boolean;
+  stampDialog: boolean;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
@@ -53,6 +54,7 @@ export const useStore = create<State>((set) => ({
   markupType: "Highlight",
   markupColor: [1, 0.92, 0.2],
   signatureDialog: false,
+  stampDialog: false,
   pendingSignature: null,
   notice: null,
   dirty: false,
