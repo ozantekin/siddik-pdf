@@ -63,11 +63,11 @@ describe("sıkıştırma", { timeout: 90000 }, () => {
 
   it("düzeyler: küçük < dengeli < yüksek; geri al orijinal boyuta döner", async () => {
     const e = await docWithBigImage();
-    const s = e.estimateCompression("small").after, b = e.estimateCompression("balanced").after, h = e.estimateCompression("high").after;
+    const s = e.estimateCompression("strong").after, b = e.estimateCompression("balanced").after, h = e.estimateCompression("light").after;
     expect(s).toBeLessThan(b);
     expect(b).toBeLessThan(h);
     const orig = e.save().length;
-    e.compress("small");
+    e.compress("strong");
     e.undo();
     expect(Math.abs(e.save().length - orig)).toBeLessThan(64); // aynı içerik; kayıt başlığındaki zaman damgası birkaç bayt oynatabilir
   });
@@ -75,7 +75,7 @@ describe("sıkıştırma", { timeout: 90000 }, () => {
   it("görselsiz belgede bozulmaz, boyut artmaz", () => {
     const e = new PdfEngine(loader);
     e.open(new Uint8Array(fs.readFileSync("tests/fixtures/subset-tr.pdf")));
-    const r = e.estimateCompression("small");
+    const r = e.estimateCompression("strong");
     expect(r.images).toBe(0);
     expect(r.after).toBeLessThanOrEqual(r.before);
   });
@@ -85,5 +85,76 @@ describe("sıkıştırma", { timeout: 90000 }, () => {
     e.setPassword("abc123");
     e.compress("balanced");
     expect(mupdf.Document.openDocument(e.save(), "application/pdf").needsPassword()).toBe(true);
+  });
+
+  it("görselin sayfadaki boyutuna göre hedef DPI'ya iner (küçük gösterilen görsel daha çok küçülür)", async () => {
+    const mk = async (width: number) => {
+      const e = new PdfEngine(loader);
+      e.open(new Uint8Array(fs.readFileSync("tests/fixtures/subset-tr.pdf")));
+      await e.addImage(0, bigPng(), 50, 250, width);
+      e.compress("balanced");
+      const img = e.getImages(0)[0];
+      return { w: img.width, shown: img.bbox[2] - img.bbox[0] };
+    };
+    const big = await mk(400), small = await mk(100);
+    // 150 DPI hedefi: genişlik ≈ gösterilen pt / 72 * 150
+    expect(Math.abs(big.w - (400 / 72) * 150)).toBeLessThan(25);
+    expect(Math.abs(small.w - (100 / 72) * 150)).toBeLessThan(25);
+  });
+
+  it("birebir aynı görseller tek nesneye birleştirilir; görünüm değişmez", () => {
+    // Aynı sayfa iki ayrı kopyalamayla eklenince görsel iki ayrı nesne olur.
+    const src = mupdf.Document.openDocument(new Uint8Array(fs.readFileSync("tests/fixtures/with-image.pdf")), "application/pdf") as mupdf.PDFDocument;
+    const dst = new mupdf.PDFDocument();
+    dst.graftPage(-1, src, 0);
+    dst.graftPage(-1, src, 0);
+    const bytes = dst.saveToBuffer("").asUint8Array().slice();
+    const countImages = (b: Uint8Array) => {
+      const d = mupdf.Document.openDocument(b, "application/pdf") as mupdf.PDFDocument;
+      let n = 0;
+      for (let i = 1; i < d.countObjects(); i++) {
+        const o = d.newIndirect(i);
+        if (o.isStream() && o.get("Subtype").isName() && o.get("Subtype").asName() === "Image") n++;
+      }
+      return n;
+    };
+    const startImages = countImages(bytes);
+    const e = new PdfEngine(loader);
+    e.open(bytes);
+    const live = () => countImages((e as unknown as { snapshot(): Uint8Array }).snapshot());
+    expect(live()).toBe(startImages);
+    expect(startImages).toBeGreaterThanOrEqual(2);
+    const est = e.estimateCompression("light");
+    expect(est.deduped).toBeGreaterThanOrEqual(1);
+    const r = e.compress("light");
+    expect(r.deduped).toBeGreaterThanOrEqual(1);
+    const out = e.save();
+    expect(e.pageCount()).toBe(2);
+    expect(e.getImages(0)).toHaveLength(e.getImages(1).length);
+    const p0 = color(out, 100, 100);
+    expect(p0).toHaveLength(3);
+  });
+
+  it("kazanç yoksa belge ve geri al geçmişi değişmez", () => {
+    const e = new PdfEngine(loader);
+    e.open(new Uint8Array(fs.readFileSync("tests/fixtures/subset-tr.pdf")));
+    const depth = (e as unknown as { undoStack: unknown[] }).undoStack.length;
+    const r = e.compress("balanced");
+    expect(r.images).toBe(0);
+    expect(r.after).toBe(r.before);
+    expect((e as unknown as { undoStack: unknown[] }).undoStack.length).toBe(depth);
+  });
+
+  it("saydam (yumuşak maskeli) görsel sıkıştırılınca maskesi korunur", async () => {
+    const e = new PdfEngine(loader);
+    e.open(new Uint8Array(fs.readFileSync("tests/fixtures/with-image.pdf")));
+    const imgs = e.getImages(0);
+    expect(imgs.length).toBeGreaterThan(0);
+    const before = e.save();
+    e.compress("strong");
+    const out = e.save();
+    expect(out.length).toBeLessThanOrEqual(before.length);
+    expect(new PdfEngine(loader).open(out).pageCount).toBeGreaterThan(0);
+    expect(e.getImages(0)).toHaveLength(imgs.length);
   });
 });

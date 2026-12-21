@@ -120,11 +120,12 @@ export interface PageNumberOptions {
   color: RGB;
 }
 
-export type CompressLevel = "small" | "balanced" | "high";
+export type CompressLevel = "light" | "balanced" | "strong";
 export interface CompressResult {
   before: number; // bayt
   after: number;
   images: number; // yeniden sıkıştırılan görsel sayısı
+  deduped: number; // birleştirilen kopya görsel sayısı
 }
 
 export interface NoteObj {

@@ -1309,15 +1309,103 @@ export class PdfEngine {
 
 
   // ---------- sıkıştırma ----------
-  private static readonly LEVELS: Record<CompressLevel, { maxSide: number; quality: number }> = {
-    small: { maxSide: 1200, quality: 50 },
-    balanced: { maxSide: 1800, quality: 70 },
-    high: { maxSide: 2800, quality: 85 },
+  /** Hedef çözünürlük (DPI, sayfada görüntülendiği boyuta göre) ve JPEG kalitesi. */
+  static readonly LEVELS: Record<CompressLevel, { dpi: number; quality: number }> = {
+    light: { dpi: 220, quality: 85 },
+    balanced: { dpi: 150, quality: 80 },
+    strong: { dpi: 100, quality: 65 },
   };
 
-  /** Görselleri küçültüp JPEG olarak yeniden yazar; yalnızca küçülenleri değiştirir. Dönüş: değişen görsel sayısı. */
+  /** Her görselin (genişlik×yükseklik anahtarıyla) sayfada ulaştığı EN DÜŞÜK etkin DPI: en büyük gösterim boyutuna göre güvenli. */
+  private static effectiveDpis(doc: mupdf.PDFDocument): Map<string, number> {
+    const out = new Map<string, number>();
+    const n = doc.countPages();
+    for (let i = 0; i < n; i++) {
+      const page = doc.loadPage(i);
+      const dev = new mupdf.Device({
+        fillImage: (image, ctm) => {
+          const w = image.getWidth(), h = image.getHeight();
+          const dw = Math.hypot(ctm[0], ctm[1]), dh = Math.hypot(ctm[2], ctm[3]);
+          if (!dw || !dh) return;
+          const dpi = Math.max((w * 72) / dw, (h * 72) / dh);
+          const k = `${w}x${h}`;
+          out.set(k, Math.min(out.get(k) ?? Infinity, dpi));
+        },
+      });
+      try {
+        page.run(dev, mupdf.Matrix.identity);
+      } catch {
+        /* sayfa çizilemedi: o sayfadaki görseller varsayılan sınırla işlenir */
+      }
+      dev.close();
+      dev.destroy();
+      page.destroy();
+    }
+    return out;
+  }
+
+  private static imageKey(o: mupdf.PDFObject): string {
+    const ks = ["Width", "Height", "BitsPerComponent", "ColorSpace", "Filter", "DecodeParms", "Decode", "SMask", "Mask", "ImageMask", "Intent"];
+    return ks.map((k) => `${k}=${o.get(k).toString()}`).join("|");
+  }
+
+  /** Birebir aynı görsel verisini taşıyan nesneleri tek nesneye bağlar (kaynak sözlüklerindeki başvurular yönlendirilir; artıklar kayıtta atılır). */
+  private static dedupeImages(doc: mupdf.PDFDocument): number {
+    let total = 0;
+    for (let pass = 0; pass < 3; pass++) {
+      const n = doc.countObjects();
+      const buckets = new Map<string, { num: number; data: Uint8Array }[]>();
+      const map = new Map<number, number>();
+      for (let i = 1; i < n; i++) {
+        try {
+          const o = doc.newIndirect(i);
+          if (!o.isStream()) continue;
+          const st = o.get("Subtype");
+          if (!st.isName() || st.asName() !== "Image") continue;
+          const data = o.readRawStream().asUint8Array();
+          const key = `${PdfEngine.imageKey(o)}|${data.length}`;
+          const list = buckets.get(key) ?? [];
+          const same = list.find((c) => c.data.every((v, j) => v === data[j]));
+          if (same) map.set(i, same.num);
+          else list.push({ num: i, data });
+          buckets.set(key, list);
+        } catch {
+          /* bu nesne atlanır */
+        }
+      }
+      if (!map.size) break;
+      const redirect = (dict: mupdf.PDFObject) => {
+        if (!dict.isDictionary()) return;
+        const todo: [string, number][] = [];
+        dict.forEach((v, k) => {
+          if (v.isIndirect() && map.has(v.asIndirect())) todo.push([String(k), map.get(v.asIndirect())!]);
+        });
+        for (const [k, to] of todo) dict.put(k, doc.newIndirect(to));
+      };
+      for (let i = 1; i < n; i++) {
+        try {
+          const o = doc.newIndirect(i);
+          const xo = o.get("XObject");
+          if (xo.isDictionary()) redirect(xo);
+          const rx = o.get("Resources").get("XObject");
+          if (rx.isDictionary()) redirect(rx);
+          if (o.isStream() && o.get("Subtype").isName() && o.get("Subtype").asName() === "Image") {
+            const sm = o.get("SMask");
+            if (sm.isIndirect() && map.has(sm.asIndirect())) o.put("SMask", doc.newIndirect(map.get(sm.asIndirect())!));
+          }
+        } catch {
+          /* atla */
+        }
+      }
+      total += map.size;
+    }
+    return total;
+  }
+
+  /** Görselleri hedef DPI'ya indirip JPEG olarak yeniden yazar; yalnızca küçülenleri değiştirir. Dönüş: değişen görsel sayısı. */
   private static recompressImages(doc: mupdf.PDFDocument, level: CompressLevel): number {
-    const { maxSide, quality } = PdfEngine.LEVELS[level];
+    const { dpi: target, quality } = PdfEngine.LEVELS[level];
+    const dpis = PdfEngine.effectiveDpis(doc);
     let changed = 0;
     const n = doc.countObjects();
     for (let i = 1; i < n; i++) {
@@ -1337,7 +1425,8 @@ export class PdfEngine {
         const w = img.getWidth(), h = img.getHeight();
         if (w < 64 || h < 64) continue;
         const gray = img.getNumberOfComponents() === 1;
-        const sc = Math.min(1, maxSide / Math.max(w, h));
+        const dpi = dpis.get(`${w}x${h}`);
+        const sc = Math.min(1, dpi ? target / dpi : 1600 / Math.max(w, h));
         const tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
         const cs = gray ? mupdf.ColorSpace.DeviceGray : mupdf.ColorSpace.DeviceRGB;
         const pix = new mupdf.Pixmap(cs, [0, 0, tw, th], false);
@@ -1346,6 +1435,7 @@ export class PdfEngine {
         dev.fillImage(img, [tw, 0, 0, th, 0, 0], 1); // birim kare -> pikseller (y: görüntü uzayı)
         dev.close();
         const jpg = pix.asJPEG(quality, false).slice();
+        pix.destroy();
         if (jpg.length >= rawLen * 0.9) continue; // kazanç yok
         obj.put("Filter", doc.newName("DCTDecode"));
         obj.put("Width", doc.newInteger(tw));
@@ -1383,17 +1473,25 @@ export class PdfEngine {
   estimateCompression(level: CompressLevel): CompressResult {
     const before = this.save().length;
     const copy = mupdf.Document.openDocument(this.snapshot(), "application/pdf") as mupdf.PDFDocument;
+    const deduped = PdfEngine.dedupeImages(copy);
     const images = PdfEngine.recompressImages(copy, level);
     const after = PdfEngine.serialize(copy, this.protection).length;
-    return { before, after: Math.min(after, before), images };
+    return { before, after: Math.min(after, before), images, deduped };
   }
 
+  /** Sıkıştırır. Hiç kazanç yoksa belge değişmeden kalır (geçmişe adım eklenmez). */
   compress(level: CompressLevel): CompressResult {
     const before = this.save().length;
     this.beforeMutation();
+    const deduped = PdfEngine.dedupeImages(this.d());
     const images = PdfEngine.recompressImages(this.d(), level);
-    const after = Math.min(this.save().length, before);
-    return { before, after, images };
+    const after = this.save().length;
+    if (after >= before) {
+      this.undo();
+      this.redoStack.pop();
+      return { before, after: before, images: 0, deduped: 0 };
+    }
+    return { before, after, images, deduped };
   }
 
   // ---------- filigran ve sayfa numarası ----------
@@ -1413,9 +1511,7 @@ export class PdfEngine {
     const inv = mupdf.Matrix.invert(page.getTransform());
     const tm = mupdf.Matrix.concat([c, -s, -s, -c, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
     const id = doc.countObjects();
-    const pageObj = page.getObject();
-    let res = pageObj.get("Resources");
-    if (res.isNull()) { res = doc.newDictionary(); pageObj.put("Resources", res); }
+    const res = this.ownResources(page);
     let fonts = res.get("Font");
     if (fonts.isNull()) { fonts = doc.newDictionary(); res.put("Font", fonts); }
     fonts.put(`FSt${id}`, ref);

@@ -14,7 +14,7 @@ export const FEATURES = {
   /** Modül 5: izinler, sahip parolası. (Henüz yapılmadı.) */
   passwordV2: true,
   /** Modül 6: yeni seviye adları, yinelenenleri birleştirme. (Henüz yapılmadı.) */
-  compressV2: false,
+  compressV2: true,
   /** Modül 7b: taranmış metni düzenleme (deneysel). */
   ocrEdit: false,
 } as const;
