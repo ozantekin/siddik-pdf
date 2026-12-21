@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -727,6 +727,18 @@ export class PdfEngine {
 
 
   // ---------- işaretleme (vurgula / altını çiz / üstünü çiz) ----------
+  private authorName = "";
+  /** Yeni işaretlemelerde yazar adı olarak kullanılır (boş olabilir). */
+  setAuthor(name: string): void {
+    this.authorName = name.trim().slice(0, 80);
+  }
+  private markNew(a: mupdf.PDFAnnotation): void {
+    const now = new Date();
+    a.setCreationDate(now);
+    a.setModificationDate(now);
+    if (this.authorName) a.setAuthor(this.authorName);
+  }
+
   private static readonly MARKUP: string[] = ["Highlight", "Underline", "StrikeOut"];
 
   /** İki nokta (sayfa uzayı) arasındaki metni işaretler. Seçilen metin yoksa 0 döner. */
@@ -739,7 +751,7 @@ export class PdfEngine {
     a.setQuadPoints(quads);
     a.setColor(color);
     if (type === "Highlight") a.setOpacity(0.45);
-    a.setCreationDate(new Date());
+    this.markNew(a);
     a.update();
     return quads.length;
   }
@@ -780,6 +792,161 @@ export class PdfEngine {
 
 
 
+
+  // ---------- şekiller, metin kutusu yorumu, yorum listesi ----------
+  private static readonly COMMENT_TYPES = ["Highlight", "Underline", "StrikeOut", "Text", "FreeText", "Ink", "Square", "Circle", "Line"];
+  private static readonly TEXT_MARKUPS = ["Highlight", "Underline", "StrikeOut"];
+
+  /** Dikdörtgen, elips, çizgi veya ok ekler. p,q: sürükleme başı/sonu (sayfa uzayı, y aşağı). Annotation sırasını döndürür. */
+  addShape(pageIndex: number, kind: ShapeKind, p: [number, number], q: [number, number], stroke: RGB, fill: RGB | null, width: number): number {
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation(kind === "Arrow" ? "Line" : kind);
+    if (kind === "Line" || kind === "Arrow") {
+      a.setLine(p, q);
+      a.setLineEndingStyles("None", kind === "Arrow" ? "OpenArrow" : "None");
+    } else {
+      const pad = width / 2;
+      a.setRect([Math.min(p[0], q[0]) - pad, Math.min(p[1], q[1]) - pad, Math.max(p[0], q[0]) + pad, Math.max(p[1], q[1]) + pad]);
+      if (fill) a.setInteriorColor(fill);
+    }
+    a.setColor(stroke);
+    a.setBorderWidth(width);
+    this.markNew(a);
+    a.update();
+    return page.getAnnotations().length - 1;
+  }
+
+  /** Sayfada görünür yorum metin kutusu (FreeText annotation). rect: sayfa uzayı, y aşağı. */
+  addFreeText(pageIndex: number, rect: Rect, text: string, size: number, color: RGB): number {
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    const a = page.createAnnotation("FreeText");
+    a.setRect(rect);
+    a.setContents(text);
+    a.setDefaultAppearance("Helv", size, color);
+    this.markNew(a);
+    a.update();
+    return page.getAnnotations().length - 1;
+  }
+
+  /** Tüm sayfalardaki yorumlanabilir işaretlemeler (başka programlardan gelenler dahil). */
+  listComments(): CommentObj[] {
+    const out: CommentObj[] = [];
+    for (let p = 0; p < this.pageCount(); p++) out.push(...this.listPageComments(p));
+    return out;
+  }
+
+  listPageComments(p: number): CommentObj[] {
+    const out: CommentObj[] = [];
+    {
+      this.page(p)
+        .getAnnotations()
+        .forEach((a, index) => {
+          const type = a.getType();
+          if (!PdfEngine.COMMENT_TYPES.includes(type)) return;
+          const c = a.getColor();
+          const ic = a.hasInteriorColor() ? a.getInteriorColor() : [];
+          let date = "";
+          try {
+            const d = a.getModificationDate() ?? a.getCreationDate();
+            if (d && !Number.isNaN(d.getTime())) date = d.toISOString();
+          } catch {
+            /* tarih yok */
+          }
+          let rect = a.getBounds() as Rect;
+          if (PdfEngine.TEXT_MARKUPS.includes(type)) {
+            const qs = a.getQuadPoints();
+            if (qs.length) {
+              const xs = qs.flatMap((q) => [q[0], q[2], q[4], q[6]]), ys = qs.flatMap((q) => [q[1], q[3], q[5], q[7]]);
+              rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+            }
+          }
+          out.push({
+            page: p,
+            index,
+            type,
+            author: a.hasAuthor() ? a.getAuthor() : "",
+            date,
+            contents: a.getContents() ?? "",
+            rect,
+            color: c.length >= 3 ? ([c[0], c[1], c[2]] as RGB) : c.length === 1 ? ([c[0], c[0], c[0]] as RGB) : ([0, 0, 0] as RGB),
+            fill: ic.length >= 3 ? ([ic[0], ic[1], ic[2]] as RGB) : null,
+            movable: !PdfEngine.TEXT_MARKUPS.includes(type),
+          });
+        });
+    }
+    return out;
+  }
+
+  private commentAt(pageIndex: number, index: number): mupdf.PDFAnnotation | null {
+    const a = this.page(pageIndex).getAnnotations()[index];
+    return a && PdfEngine.COMMENT_TYPES.includes(a.getType()) ? a : null;
+  }
+
+  deleteComment(pageIndex: number, index: number): boolean {
+    if (!this.commentAt(pageIndex, index)) return false;
+    this.beforeMutation();
+    const page = this.page(pageIndex);
+    page.deleteAnnotation(page.getAnnotations()[index]);
+    page.update();
+    return true;
+  }
+
+  /** İşaretlemeyi (dx,dy) kadar taşır (sayfa uzayı). Metin vurguları taşınmaz (metne bağlıdır). */
+  moveComment(pageIndex: number, index: number, dx: number, dy: number): boolean {
+    const probe = this.commentAt(pageIndex, index);
+    if (!probe || PdfEngine.TEXT_MARKUPS.includes(probe.getType())) return false;
+    this.beforeMutation();
+    const a = this.commentAt(pageIndex, index)!;
+    const t = a.getType();
+    if (t === "Ink") a.setInkList(a.getInkList().map((s) => s.map(([x, y]) => [x + dx, y + dy] as [number, number])));
+    else if (t === "Line") {
+      const [p, q] = a.getLine();
+      a.setLine([p[0] + dx, p[1] + dy], [q[0] + dx, q[1] + dy]);
+    } else {
+      const r = a.getRect();
+      a.setRect([r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy]);
+    }
+    a.setModificationDate(new Date());
+    a.update();
+    return true;
+  }
+
+  /** Çizgi/dolgu rengini değiştirir. `fill`: undefined = dokunma, null = dolguyu kaldır. */
+  recolorComment(pageIndex: number, index: number, color: RGB, fill?: RGB | null): boolean {
+    if (!this.commentAt(pageIndex, index)) return false;
+    this.beforeMutation();
+    const a = this.commentAt(pageIndex, index)!;
+    a.setColor(color);
+    if (fill && a.hasInteriorColor()) a.setInteriorColor(fill);
+    else if (fill === null && a.hasInteriorColor()) a.setInteriorColor([]);
+    if (a.getType() === "FreeText") {
+      const da = a.getDefaultAppearance();
+      a.setDefaultAppearance(da.font, da.size, color);
+    }
+    a.setModificationDate(new Date());
+    a.update();
+    return true;
+  }
+
+  setCommentText(pageIndex: number, index: number, text: string): boolean {
+    if (!this.commentAt(pageIndex, index)) return false;
+    this.beforeMutation();
+    const a = this.commentAt(pageIndex, index)!;
+    a.setContents(text);
+    a.setModificationDate(new Date());
+    a.update();
+    return true;
+  }
+
+  /** İşaretlemeleri sayfa içeriğine işler ("Kalıcı hale getir"): artık düzenlenemez/silinemez. Form alanlarına dokunmaz. */
+  flattenAnnotations(): void {
+    this.beforeMutation();
+    this.d().bake(true, false);
+    // bake, canlı sayfa nesnelerine değil kaydedilen çıktıya yansır: belgeyi kendi çıktısından yeniden aç.
+    this.restore(this.snapshot());
+  }
 
   // ---------- OCR: görünmez metin katmanı ----------
   /** Tanınan kelimeleri görünmez (Tr 3) metin olarak ekler: sayfa aynı görünür, ama aranır ve seçilir. Tek geri al adımı. */
@@ -853,7 +1020,7 @@ export class PdfEngine {
     a.setInkList(st);
     a.setColor(color);
     a.setBorderWidth(width);
-    a.setCreationDate(new Date());
+    this.markNew(a);
     a.update();
     return page.getAnnotations().length - 1;
   }
@@ -908,7 +1075,7 @@ export class PdfEngine {
     a.setColor(color);
     a.setContents(text);
     a.setRect([x, y, x + n, y + n]);
-    a.setCreationDate(new Date());
+    this.markNew(a);
     a.update();
     return page.getAnnotations().length - 1;
   }

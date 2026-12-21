@@ -10,7 +10,7 @@ async function load(page: Page, name: string) {
 
 test("vurgula: metin üzerinde sürükle, renk seç, seç ve sil, geri al", async ({ page }) => {
   await load(page, "subset-tr.pdf");
-  await page.getByRole("button", { name: "Vurgula" }).click();
+  await page.getByRole("button", { name: "İşaretle" }).click();
   await page.getByTestId("mc-Yeşil").click();
   const layer = page.getByTestId("mlayer");
   await expect(layer).toBeVisible();

@@ -130,3 +130,19 @@ export interface OcrPage {
   page: number;
   words: OcrWord[];
 }
+
+export type ShapeKind = "Square" | "Circle" | "Line" | "Arrow";
+
+/** Yorumlar panelindeki bir işaretleme (herhangi bir programdan gelenler dahil). */
+export interface CommentObj {
+  page: number;
+  index: number; // sayfa annotation listesindeki sıra
+  type: string; // Highlight, Underline, StrikeOut, Text, FreeText, Ink, Square, Circle, Line
+  author: string;
+  date: string; // ISO ("" olabilir)
+  contents: string;
+  rect: Rect; // sayfa uzayı (y aşağı)
+  color: RGB;
+  fill: RGB | null;
+  movable: boolean;
+}

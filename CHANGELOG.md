@@ -5,6 +5,14 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Eklendi
+- İşaretleme araçları genişledi: dikdörtgen, elips, çizgi, ok ve sayfada görünür metin kutusu yorumu (kalınlık, renk, dolgu seçilebilir).
+- Yorumlar paneli: tüm işaretlemeler (başka programlardan eklenenler dahil) tür, sayfa, yazar, tarih ve metinle listelenir; süzülür, aranır, tıklayınca ilgili yere gider, silinir.
+- İşaretlemeler seçilip taşınır, rengi değiştirilir, silinir; hepsi geri alınabilir.
+- Ayarlar: yorumlarda yazar adı (ilk kullanımda bir kez sorulur, boş bırakılabilir).
+- "Kalıcı hale getir": işaretlemeleri sayfaya işler (onay ister, geri alınabilir).
+- Araç çubuğundaki "Vurgula" düğmesi "İşaretle" oldu.
+
 ### Düzeltildi
 - Yumuşak kenarlı (saydam) görseller, örneğin logolar, taşınınca/öne-arkaya alınınca arkasında gri dikdörtgen oluşuyordu. Görsel artık belgedeki orijinal haliyle (maskesiyle) yeniden yerleştiriliyor.
 
