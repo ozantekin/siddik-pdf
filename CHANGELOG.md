@@ -5,6 +5,7 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.1.2] - 2026-12-21
 ### Düzeltildi
 - Tablo satırları artık hücre hücre düzenlenir: önceden bir satırdaki tüm hücreler tek metin kutusunda alt alta (0, 9, 36 …) geliyor ve düzenleme tabloyu bozuyordu.
 - Değiştirdiğiniz rakam/yazı, belgenin kendi gömülü yazı tipiyle yazılır. Her rakamı ayrı yazı tipi alt kümesinde tutan belgelerde de (ör. Word/Calibri çıktıları) görünüm aynı kalır. Gömülü yazı tipinde karşılığı olmayan harfte (ör. Ü) yedek yazı tipi (Carlito/Caladea) kullanılır ve bu size bildirilir.
