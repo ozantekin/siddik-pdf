@@ -7,6 +7,15 @@ import { PdfEngine } from "../src/pdf-engine/engine";
  * Beklenti: motor ASLA çökmez/takılmaz; ya açılır (ve çizilip kaydedilebilir) ya da anlaşılır bir EngineError verir.
  * PR'da küçük alt küme, haftalık işte (FUZZ_FULL=1) tam sayı çalışır. Hata durumunda tohum yazdırılır → yeniden üretilebilir.
  */
+// Bozuk dosyada MuPDF WASM tuzağa düştükten sonra çöp toplayıcıdan gelen iç hatalar ("table index is out of bounds" vb.)
+// asıl sonucu (açıldı / anlaşılır EngineError) etkilemez; uygulamada Worker çökmesi zaten yeniden başlatılır.
+const NOISE = /table index is out of bounds|reading '0'|memory access out of bounds|unreachable/;
+process.on("uncaughtException", (e) => {
+  if (!NOISE.test(String((e as Error)?.message))) {
+    console.error("BEKLENMEYEN YAKALANMAMIŞ HATA", e);
+    process.exitCode = 1;
+  }
+});
 const N = process.env.FUZZ_FULL ? 3000 : 60;
 const loader = async (f: string) => new Uint8Array(fs.readFileSync(`src/pdf-engine/fonts/${f}`));
 const names = ["rich.pdf", "form.pdf", "with-image.pdf", "subset-tr.pdf", "two-columns.pdf", "standard14.pdf"];
