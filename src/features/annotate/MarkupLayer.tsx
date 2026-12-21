@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { engine } from "../../engine-instance";
 import type { CommentObj, ShapeKind } from "../../pdf-engine/text-model";
 import { useStore } from "../../store";
-import { addFreeText, addMarkup, addShape, moveComment } from "./actions";
+import { addFreeText, addMarkup, addShape, moveComment, replaceScanned } from "./actions";
 
 type Drag = { x0: number; y0: number; x1: number; y1: number };
 
@@ -12,7 +12,7 @@ export function MarkupLayer({ page }: { page: number }) {
   const [marks, setMarks] = useState<CommentObj[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [move, setMove] = useState<{ index: number; dx: number; dy: number } | null>(null);
-  const [ft, setFt] = useState<{ rect: [number, number, number, number]; text: string } | null>(null);
+  const [ft, setFt] = useState<{ rect: [number, number, number, number]; text: string; scan?: boolean } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const cur = useRef<Drag | null>(null);
 
@@ -51,6 +51,7 @@ export function MarkupLayer({ page }: { page: number }) {
       setDrag(null);
       if (!d || Math.hypot(d.x1 - d.x0, d.y1 - d.y0) <= 3) return;
       if (annotTool === "text") void addMarkup(page, [d.x0, d.y0], [d.x1, d.y1]);
+      else if (annotTool === "scan") setFt({ rect: [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)], text: "", scan: true });
       else if (annotTool === "FreeText") setFt({ rect: [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0 + 60, d.x1), Math.max(d.y0 + 20, d.y1)], text: "" });
       else void addShape(page, annotTool as ShapeKind, [d.x0, d.y0], [d.x1, d.y1]);
     };
@@ -83,7 +84,7 @@ export function MarkupLayer({ page }: { page: number }) {
   };
 
   const commitFt = () => {
-    if (ft?.text.trim()) void addFreeText(page, ft.rect, ft.text);
+    if (ft?.text.trim()) void (ft.scan ? replaceScanned(page, ft.rect, ft.text) : addFreeText(page, ft.rect, ft.text));
     setFt(null);
   };
 
@@ -118,8 +119,8 @@ export function MarkupLayer({ page }: { page: number }) {
         <textarea
           autoFocus
           className="ftbox"
-          data-testid="ft-input"
-          placeholder="Yorumunuzu yazın"
+          data-testid={ft.scan ? "scan-input" : "ft-input"}
+          placeholder={ft.scan ? "Yeni metni yazın" : "Yorumunuzu yazın"}
           value={ft.text}
           style={{ left: ft.rect[0] * zoom, top: ft.rect[1] * zoom, width: (ft.rect[2] - ft.rect[0]) * zoom, height: (ft.rect[3] - ft.rect[1]) * zoom }}
           onPointerDown={(e) => e.stopPropagation()}

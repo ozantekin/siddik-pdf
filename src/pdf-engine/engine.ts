@@ -1,6 +1,8 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
 import { ALL_PERMS, type PermSet, type ProtectionInfo, type ProtectionRequest } from "./text-model";
+import { binarizeLocal, estimateTextSkew, rotateGray, type Gray } from "./ocr-prep";
+import type { OcrPrepOptions, OcrPrepResult } from "./text-model";
 import type { FormInfo, ImageWatermarkOptions, HeaderFooterOptions, StampKind, StampCounts, StampLayer, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
@@ -1023,6 +1025,112 @@ export class PdfEngine {
     this.d().bake(true, false);
     // bake, canlı sayfa nesnelerine değil kaydedilen çıktıya yansır: belgeyi kendi çıktısından yeniden aç.
     this.restore(this.snapshot());
+  }
+
+  // ---------- OCR: ön işleme ----------
+  /** Sayfayı OCR için gri tonda çizer; isteğe bağlı eğiklik düzeltme ve arka plan temizliği uygular. PNG döndürür. */
+  renderForOcr(pageIndex: number, scale: number, o: OcrPrepOptions): OcrPrepResult {
+    const page = this.page(pageIndex);
+    const pix = page.toPixmap([scale, 0, 0, scale, 0, 0], mupdf.ColorSpace.DeviceGray, false, true);
+    const w = pix.getWidth(), h = pix.getHeight(), stride = pix.getStride();
+    const src = pix.getPixels();
+    let g: Gray = { data: new Uint8Array(w * h), width: w, height: h };
+    for (let y = 0; y < h; y++) g.data.set(src.subarray(y * stride, y * stride + w), y * w);
+    pix.destroy();
+    let deskewDeg = 0;
+    if (o.deskew) {
+      const a = estimateTextSkew(g);
+      if (a) {
+        // Metin a° eğikse içeriği −a° döndürerek düzeltiriz
+        deskewDeg = -a;
+        g = rotateGray(g, deskewDeg);
+      }
+    }
+    if (o.clean) g = binarizeLocal(g);
+    const out = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, g.width, g.height], false);
+    const dst = out.getPixels();
+    const ostride = out.getStride();
+    for (let y = 0; y < g.height; y++) dst.set(g.data.subarray(y * g.width, (y + 1) * g.width), y * ostride);
+    const png = out.asPNG().slice();
+    out.destroy();
+    return { png, width: g.width, height: g.height, deskewDeg };
+  }
+
+  // ---------- 7b: taranmış sayfada metin değiştirme ----------
+  /** Seçili bölgenin arka plan ve mürekkep rengini sayfa görüntüsünden kestirir. */
+  private sampleRegion(pageIndex: number, rect: Rect): { bg: RGB; ink: RGB } {
+    const page = this.page(pageIndex);
+    const sc = 2;
+    const [x0, y0, x1, y1] = rect;
+    const pix = page.toPixmap([sc, 0, 0, sc, 0, 0], mupdf.ColorSpace.DeviceRGB, false, true);
+    const w = pix.getWidth(), h = pix.getHeight(), st = pix.getStride(), px = pix.getPixels();
+    const bgBuckets = new Map<number, { n: number; r: number; g: number; b: number }>();
+    const lum: number[] = [];
+    const pts: [number, number, number][] = [];
+    for (let y = Math.max(0, Math.floor(y0 * sc)); y < Math.min(h, Math.ceil(y1 * sc)); y++)
+      for (let x = Math.max(0, Math.floor(x0 * sc)); x < Math.min(w, Math.ceil(x1 * sc)); x++) {
+        const i = y * st + x * 3;
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        lum.push(l);
+        pts.push([r, g, b]);
+        const key = (r >> 4) * 256 + (g >> 4) * 16 + (b >> 4);
+        const e = bgBuckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+        e.n++; e.r += r; e.g += g; e.b += b;
+        bgBuckets.set(key, e);
+      }
+    pix.destroy();
+    if (!pts.length) return { bg: [1, 1, 1], ink: [0, 0, 0] };
+    let best = { n: 0, r: 255, g: 255, b: 255 };
+    for (const e of bgBuckets.values()) if (e.n > best.n) best = e;
+    const bg: RGB = [best.r / best.n / 255, best.g / best.n / 255, best.b / best.n / 255];
+    const sorted = [...lum].sort((a, b) => a - b);
+    const thr = sorted[Math.floor(sorted.length * 0.05)] ?? 0;
+    let n = 0, r = 0, g = 0, b = 0;
+    pts.forEach((p, i) => { if (lum[i] <= thr + 8) { n++; r += p[0]; g += p[1]; b += p[2]; } });
+    const ink: RGB = n ? [r / n / 255, g / n / 255, b / n / 255] : [0, 0, 0];
+    // mürekkep arka plandan belirgin koyu değilse siyaha çek
+    const dark = (c: RGB) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+    return { bg, ink: dark(bg) - dark(ink) < 0.25 ? [0, 0, 0] : ink };
+  }
+
+  /**
+   * Taranmış (resim) sayfada seçilen bölgeyi arka plan renginde örter ve yerine yeni metin yazar.
+   * Örtülen bölgedeki OCR görünmez metni de yeni metinle birlikte kalır; arama için yeni metin eklenir.
+   */
+  async replaceScannedText(pageIndex: number, rect: Rect, text: string, sizeHint?: number): Promise<EditResult> {
+    if (!text.trim()) throw new Error("Yeni metin boş");
+    this.beforeMutation();
+    try {
+      const doc = this.d();
+      const page = this.page(pageIndex);
+      const [x0, y0, x1, y1] = rect;
+      const { bg, ink } = this.sampleRegion(pageIndex, rect);
+      const inv = mupdf.Matrix.invert(page.getTransform());
+      const [a, b, c, d2, e, f] = inv;
+      // Dikdörtgenin PDF uzayındaki sınır kutusu (sayfa dönüşü olsa da doğru)
+      const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [a * x + c * y + e, b * x + d2 * y + f]);
+      const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
+      const ops = `q ${bg.map((v) => v.toFixed(3)).join(" ")} rg ${Math.min(...xs).toFixed(2)} ${Math.min(...ys).toFixed(2)} ${(Math.max(...xs) - Math.min(...xs)).toFixed(2)} ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)} re f Q`;
+      const stream = doc.addStream(ops, {});
+      const pageObj = page.getObject();
+      const contents = pageObj.get("Contents");
+      if (contents.isArray()) contents.push(stream);
+      else {
+        const arr = doc.newArray();
+        if (!contents.isNull()) arr.push(contents);
+        arr.push(stream);
+        pageObj.put("Contents", arr);
+      }
+      const h = y1 - y0;
+      const size = Math.max(6, Math.min(48, sizeHint ?? h * 0.78));
+      const style: TextStyle = { fontKey: "carlito", size, color: ink, bold: false, italic: false, align: "left", lineHeight: 1.2 };
+      return await this.writeText(pageIndex, x0, y0 + h * 0.78, Math.max(20, x1 - x0), text, style);
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
   }
 
   // ---------- OCR: görünmez metin katmanı ----------

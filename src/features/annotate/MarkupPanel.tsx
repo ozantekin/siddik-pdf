@@ -1,4 +1,4 @@
-import { ArrowUpRight, Circle, Highlighter, Minus, MousePointer2, Square, Strikethrough, Trash2, Type, Underline } from "lucide-react";
+import { ArrowUpRight, Circle, Highlighter, Minus, MousePointer2, ScanText, Square, Strikethrough, Trash2, Type, Underline } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FEATURES } from "../../config/features";
 import { engine } from "../../engine-instance";
@@ -27,6 +27,7 @@ const SHAPE_TOOLS: { t: AnnotTool; label: string; icon: React.ReactNode }[] = [
   { t: "Line", label: "Çizgi", icon: <Minus size={16} /> },
   { t: "Arrow", label: "Ok", icon: <ArrowUpRight size={16} /> },
   { t: "FreeText", label: "Metin kutusu", icon: <Type size={16} /> },
+  { t: "scan", label: "Taranmış metni değiştir", icon: <ScanText size={16} /> },
   { t: "select", label: "Seç / taşı", icon: <MousePointer2 size={16} /> },
 ];
 const TYPE_LABEL: Record<string, string> = {
@@ -161,7 +162,7 @@ export function MarkupPanel() {
             <textarea data-testid="sel-text" key={`${sel.page}-${sel.index}`} defaultValue={sel.contents} placeholder="Metin" onBlur={(e) => e.target.value !== sel.contents && void setCommentText(sel.page, sel.index, e.target.value)} />
           )}
           <button disabled={selection?.kind !== "markup"} data-testid="del-markup" onClick={() => void deleteMarkup()}><Trash2 size={15} /> Seçili işareti sil</button>
-          <p className="hint">{annotTool === "text" ? "Metnin üzerinden sürükleyerek işaretleyin." : annotTool === "select" ? "Bir işarete tıklayıp seçin; sürükleyerek taşıyın." : "Sayfada sürükleyerek çizin."} Seçili işareti Delete ile silebilirsiniz.</p>
+          <p className="hint">{annotTool === "text" ? "Metnin üzerinden sürükleyerek işaretleyin." : annotTool === "scan" ? "Taranmış sayfada değiştirmek istediğiniz kelime veya satırı sürükleyerek seçin, yeni metni yazın (Ctrl+Enter). Seçilen yer arka plan renginde örtülür." : annotTool === "select" ? "Bir işarete tıklayıp seçin; sürükleyerek taşıyın." : "Sayfada sürükleyerek çizin."} Seçili işareti Delete ile silebilirsiniz.</p>
         </>
       )}
     </>

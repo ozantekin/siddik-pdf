@@ -102,3 +102,15 @@ export async function flattenAll(): Promise<void> {
     fail(e);
   }
 }
+
+/** Taranmış sayfada seçilen bölgeyi örtüp yerine yeni metin yazar (7b). */
+export async function replaceScanned(page: number, rect: Rect, text: string): Promise<void> {
+  if (!text.trim()) return;
+  try {
+    const r = await engine.replaceScannedText(page, rect, text);
+    await done();
+    if (r.overflow) set({ notice: { kind: "info", text: "Yeni metin seçtiğiniz alandan uzun; alan aşağı doğru büyüdü. Gerekirse geri alıp daha geniş seçin." } });
+  } catch (e) {
+    fail(e);
+  }
+}

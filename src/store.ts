@@ -2,7 +2,7 @@ import type { UpdateUi } from "./updater";
 import { create } from "zustand";
 import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
-export type AnnotTool = "text" | "Square" | "Circle" | "Line" | "Arrow" | "FreeText" | "select";
+export type AnnotTool = "text" | "Square" | "Circle" | "Line" | "Arrow" | "FreeText" | "scan" | "select";
 export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form" | "note" | "draw";
 
 export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;

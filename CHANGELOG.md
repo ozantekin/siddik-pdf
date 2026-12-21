@@ -6,6 +6,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 ## [Yayınlanmamış]
 
 ### Eklendi
+- OCR: taramayı tanımadan önce otomatik eğiklik düzeltme ve gölge/leke temizliği (açıp kapatılabilir). Bozuk taramalarda tanıma belirgin biçimde iyileşti.
+- Taranmış belgelerde metin değiştirme: "İşaretle → Taranmış metni değiştir" ile seçilen yer sayfa renginde örtülür, yerine yeni metin yazılır (geri alınabilir).
 - İşaretleme araçları genişledi: dikdörtgen, elips, çizgi, ok ve sayfada görünür metin kutusu yorumu (kalınlık, renk, dolgu seçilebilir).
 - Yorumlar paneli: tüm işaretlemeler (başka programlardan eklenenler dahil) tür, sayfa, yazar, tarih ve metinle listelenir; süzülür, aranır, tıklayınca ilgili yere gider, silinir.
 - İşaretlemeler seçilip taşınır, rengi değiştirilir, silinir; hepsi geri alınabilir.

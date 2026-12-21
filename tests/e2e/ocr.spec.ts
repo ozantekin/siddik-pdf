@@ -36,3 +36,27 @@ test("OCR: taranmış sayfayı tanır, arama çalışır, geri alınır", async 
   await page.getByTestId("ocrbtn").click();
   await expect(page.getByText("1 sayfa (taranmış görünüyor)")).toBeVisible();
 });
+
+test("7b: taranmış sayfada seçilen yer örtülür, yeni metin yazılır, geri alınır", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto("/");
+  await page.waitForFunction(() => "__loadFile" in window);
+  const d = await scannedDoc();
+  await page.evaluate((a) => void (window as never as { __loadFile: (f: unknown) => Promise<void> }).__loadFile({ name: "tarama.pdf", data: new Uint8Array(a) }), d);
+  await page.getByRole("button", { name: "İşaretle" }).click();
+  await page.getByTestId("at-scan").click();
+  const layer = page.getByTestId("mlayer").first();
+  await expect(layer).toBeVisible();
+  const box = (await layer.boundingBox())!;
+  const before = await page.screenshot({ clip: { x: box.x, y: box.y, width: 300, height: 140 } });
+  await page.mouse.move(box.x + 60, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 260, box.y + 110, { steps: 5 });
+  await page.mouse.up();
+  await page.getByTestId("scan-input").fill("YENİ METİN");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByTestId("scan-input")).toHaveCount(0);
+  await expect.poll(async () => !(await page.screenshot({ clip: { x: box.x, y: box.y, width: 300, height: 140 } })).equals(before), { timeout: 10000 }).toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await page.screenshot({ clip: { x: box.x, y: box.y, width: 300, height: 140 } })).equals(before), { timeout: 10000 }).toBe(true);
+});

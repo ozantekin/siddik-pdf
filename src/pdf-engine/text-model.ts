@@ -195,3 +195,14 @@ export interface ProtectionRequest {
   ownerPassword: string; // izinleri değiştirmek için; kısıtlama varsa zorunlu
   perms: PermSet;
 }
+
+export interface OcrPrepOptions {
+  deskew: boolean;
+  clean: boolean; // arka plan/gölge temizliği (yerel ikilileştirme)
+}
+export interface OcrPrepResult {
+  png: Uint8Array;
+  width: number;
+  height: number;
+  deskewDeg: number; // uygulanan döndürme (saat yönü +); 0 = uygulanmadı
+}

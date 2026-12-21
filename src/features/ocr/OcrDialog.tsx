@@ -4,7 +4,7 @@ import { engine } from "../../engine-instance";
 import { useStore } from "../../store";
 import { refreshHistory } from "../edit-text/actions";
 import { parseRange } from "../pages/ops";
-import { defaultPaths, runOcr, type OcrProgress } from "./ocr";
+import { DEFAULT_PREP, defaultPaths, runOcr, type OcrProgress } from "./ocr";
 
 export function OcrDialog() {
   const { ocrDialog, sizes, set } = useStore();
@@ -13,6 +13,7 @@ export function OcrDialog() {
   const [empty, setEmpty] = useState<number[] | null>(null);
   const [prog, setProg] = useState<OcrProgress | null>(null);
   const [err, setErr] = useState("");
+  const [fix, setFix] = useState(true);
   const cancel = useRef({ cancelled: false });
 
   useEffect(() => {
@@ -40,11 +41,12 @@ export function OcrDialog() {
     setProg({ page: pages[0], done: 0, total: pages.length });
     try {
       const res = await runOcr(
-        { renderPage: async (i, s) => await engine.renderPage(i, s) },
+        { renderPage: async (i, s) => await engine.renderPage(i, s), renderForOcr: async (i, s, o) => await engine.renderForOcr(i, s, o) },
         pages,
         defaultPaths(),
         setProg,
         cancel.current,
+        fix ? DEFAULT_PREP : null,
       );
       const n = await engine.addOcrLayer(res);
       set({ ocrDialog: false, version: useStore.getState().version + 1, notice: { kind: "info", text: n ? `OCR tamamlandı: ${res.length} sayfada ${n} kelime tanındı. Artık aranabilir ve seçilebilir. Kaydedince uygulanır.` : "Hiç metin tanınamadı; belge değişmedi." } });
@@ -76,6 +78,7 @@ export function OcrDialog() {
             <span><b>Sayfa aralığı</b> <input data-testid="ocr-range" placeholder="1-3,5" value={range} disabled={busy} onFocus={() => setScope("range")} onChange={(e) => setRange(e.target.value)} style={{ width: 110 }} /></span>
           </label>
         </div>
+        <label className="chk" style={{ margin: "6px 0" }}><input type="checkbox" data-testid="ocr-fix" checked={fix} disabled={busy} onChange={(e) => setFix(e.target.checked)} /> Eğik, gölgeli veya lekeli taramayı önce düzelt (önerilir; biraz daha yavaş)</label>
         {busy && (
           <div data-testid="ocr-progress">
             <div className="bar"><div style={{ width: `${pct}%` }} /></div>

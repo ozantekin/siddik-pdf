@@ -16,5 +16,5 @@ export const FEATURES = {
   /** Modül 6: yeni seviye adları, yinelenenleri birleştirme. (Henüz yapılmadı.) */
   compressV2: true,
   /** Modül 7b: taranmış metni düzenleme (deneysel). */
-  ocrEdit: false,
+  ocrEdit: true,
 } as const;

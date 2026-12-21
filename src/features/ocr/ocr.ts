@@ -1,5 +1,6 @@
 import { createWorker, type Worker } from "tesseract.js";
-import type { OcrPage, OcrWord } from "../../pdf-engine/text-model";
+import { unrotatePoint } from "../../pdf-engine/ocr-prep";
+import type { OcrPage, OcrPrepOptions, OcrPrepResult, OcrWord } from "../../pdf-engine/text-model";
 
 export interface OcrPaths {
   workerPath?: string;
@@ -18,7 +19,11 @@ export const MIN_CONFIDENCE = 30;
 
 export interface OcrSource {
   renderPage(index: number, scale: number): Promise<Uint8Array> | Uint8Array;
+  /** Gri ton + eğiklik/temizlik ön işlemi (yoksa düz çizim kullanılır). */
+  renderForOcr?(index: number, scale: number, o: OcrPrepOptions): Promise<OcrPrepResult> | OcrPrepResult;
 }
+
+export const DEFAULT_PREP: OcrPrepOptions = { deskew: true, clean: true };
 
 export interface OcrProgress {
   page: number; // şu an işlenen (0 tabanlı, listedeki sıra değil sayfa no)
@@ -33,6 +38,7 @@ export async function runOcr(
   paths: OcrPaths,
   onProgress?: (p: OcrProgress) => void,
   signal?: { cancelled: boolean },
+  prep: OcrPrepOptions | null = DEFAULT_PREP,
 ): Promise<OcrPage[]> {
   let worker: Worker | null = null;
   const out: OcrPage[] = [];
@@ -42,15 +48,22 @@ export async function runOcr(
     for (const p of pages) {
       if (signal?.cancelled) break;
       onProgress?.({ page: p, done, total: pages.length });
-      const png = await src.renderPage(p, OCR_SCALE);
-      const res = await worker.recognize(png as unknown as Buffer, {}, { blocks: true });
+      let img: Uint8Array, rot = 0, iw = 0, ih = 0;
+      if (prep && src.renderForOcr) {
+        const r = await src.renderForOcr(p, OCR_SCALE, prep);
+        img = r.png; rot = r.deskewDeg; iw = r.width; ih = r.height;
+      } else img = await src.renderPage(p, OCR_SCALE);
+      const res = await worker.recognize(img as unknown as Buffer, {}, { blocks: true });
       const words: OcrWord[] = [];
       for (const b of res.data.blocks ?? [])
         for (const para of b.paragraphs)
           for (const line of para.lines)
             for (const w of line.words) {
               if (w.confidence < MIN_CONFIDENCE || !w.text.trim()) continue;
-              words.push({ text: w.text, bbox: [w.bbox.x0 / OCR_SCALE, w.bbox.y0 / OCR_SCALE, w.bbox.x1 / OCR_SCALE, w.bbox.y1 / OCR_SCALE] });
+              // Döndürülmüş görüntüdeki kutu, özgün sayfa uzayına geri çevrilir (köşelerin sınır kutusu)
+              const c = [[w.bbox.x0, w.bbox.y0], [w.bbox.x1, w.bbox.y0], [w.bbox.x0, w.bbox.y1], [w.bbox.x1, w.bbox.y1]].map(([x, y]) => unrotatePoint(x, y, iw, ih, rot));
+              const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
+              words.push({ text: w.text, bbox: [Math.min(...xs) / OCR_SCALE, Math.min(...ys) / OCR_SCALE, Math.max(...xs) / OCR_SCALE, Math.max(...ys) / OCR_SCALE] });
             }
       out.push({ page: p, words });
       done++;
