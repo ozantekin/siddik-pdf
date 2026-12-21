@@ -14,8 +14,9 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/siddik
 - PDF'teki yazıları değiştirir; Türkçe harfler (ç, ğ, ı, İ, ö, ş, ü) sorunsuz çalışır.
 - Belgeye yeni yazı, resim, not, çizim, vurgulama ve imza ekler.
 - Sayfaları döndürür, siler, sıralar; birden çok PDF'i birleştirir.
-- Formları doldurur, sayfa numarası ve filigran ekler, dosyaya parola koyar.
-- Taranmış sayfalardaki yazıyı tanır (internet gerekmez).
+- Formları doldurur; sayfa numarası, üst/alt bilgi ve filigran (yazı veya logo) ekler; dosyaya açma/sahip parolası ve izin kısıtı koyar.
+- Dosya boyutunu küçültür (Hafif / Dengeli / Güçlü).
+- Taranmış sayfalardaki yazıyı tanır, taramadaki bir yazıyı yenisiyle değiştirir (internet gerekmez).
 - Tamamen ücretsizdir ve internet olmadan çalışır. Program yalnızca yeni sürüm olup olmadığını denetlemek için internete bağlanır; belgeleriniz ve bilgileriniz hiçbir yere gönderilmez.
 
 ## Kurulum

@@ -6,7 +6,7 @@ Merhaba! Bu program, PDF'lerdeki yazıları değiştirmenizi sağlar. Aşağıda
 
 1. Size gönderilen kurulum dosyasına (SiddikPDF…exe) çift tıklayın.
 2. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi" → "Yine de çalıştır".
-3. Kur'a basıp bitirin; masaüstündeki "Sıddık PDF" simgesiyle açın. (Üstte turuncu TEST yazısını göreceksiniz.)
+3. Kur'a basıp bitirin; masaüstündeki "Sıddık PDF" simgesiyle açın.
 
 ## 2. Görevler
 

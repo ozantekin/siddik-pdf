@@ -4,7 +4,7 @@ export const INTRO = "Merhaba! Bu program, PDF'lerdeki yazıları değiştirmeni
 export const SETUP = [
   "Size gönderilen kurulum dosyasına (SiddikPDF…exe) çift tıklayın.",
   "Mavi \"Windows bilgisayarınızı korudu\" uyarısı çıkarsa: \"Ek bilgi\" → \"Yine de çalıştır\".",
-  "Kur'a basıp bitirin; masaüstündeki \"Sıddık PDF\" simgesiyle açın. (Üstte turuncu TEST yazısını göreceksiniz.)",
+  "Kur'a basıp bitirin; masaüstündeki \"Sıddık PDF\" simgesiyle açın.",
 ];
 export const TASKS = [
   "Aç… düğmesiyle kendi bilgisayarınızdan bir PDF açın.",
