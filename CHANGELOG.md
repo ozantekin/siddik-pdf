@@ -5,6 +5,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.2.0] - 2026-12-21
+
 ### Eklendi
 - OCR: taramayı tanımadan önce otomatik eğiklik düzeltme ve gölge/leke temizliği (açıp kapatılabilir). Bozuk taramalarda tanıma belirgin biçimde iyileşti.
 - Taranmış belgelerde metin değiştirme: "İşaretle → Taranmış metni değiştir" ile seçilen yer sayfa renginde örtülür, yerine yeni metin yazılır (geri alınabilir).
