@@ -67,3 +67,26 @@ describe("paragraf birleştirme güvenliği", () => {
     expect(m.length).toBe(4); // hiçbiri birleşmez
   });
 });
+
+describe("tablo hücreleri", () => {
+  const line = (text: string, x0: number, x1: number, y: number, font = "ABCDEE+Calibri") => ({
+    bbox: [x0, y - 10, x1, y + 3] as [number, number, number, number],
+    x: x0, y, text, fontName: font, size: 12, color: [0, 0, 0] as [number, number, number], bold: false, italic: false,
+  });
+  it("aynı satırdaki uzak sütunlar ayrı blok olur", async () => {
+    const { splitCells } = await import("./layout");
+    const block = { id: "0:1", bbox: [10, 0, 300, 15] as [number, number, number, number], lines: [line("0-30", 10, 40, 10), line("57,33", 150, 190, 10), line("28,28", 250, 290, 10)] };
+    expect(splitCells(block as never).map((b) => b.lines[0].text)).toEqual(["0-30", "57,33", "28,28"]);
+  });
+  it("alt alta bitişik satırlar aynı blokta kalır", async () => {
+    const { splitCells } = await import("./layout");
+    const block = { id: "0:2", bbox: [10, 0, 80, 30] as [number, number, number, number], lines: [line("SOLMA", 20, 60, 10), line("NOKTASI (%)", 10, 80, 24)] };
+    expect(splitCells(block as never).length).toBe(1);
+  });
+  it("her rakamı ayrı yazı tipi alt kümesinde olan yakın parçalar tek satır olur", async () => {
+    const { mergeFragments } = await import("./layout");
+    const m = mergeFragments([line("0", 120, 128, 20, "QUFVAX+Calibri"), line("9", 128, 136, 20, "RPKSJK+Calibri"), line("36", 136, 151, 20, "AOWBHI+Calibri")] as never);
+    expect(m.length).toBe(1);
+    expect(m[0].text).toBe("0936");
+  });
+});

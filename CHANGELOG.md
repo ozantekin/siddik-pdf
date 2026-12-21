@@ -5,6 +5,15 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Düzeltildi
+- Tablo satırları artık hücre hücre düzenlenir: önceden bir satırdaki tüm hücreler tek metin kutusunda alt alta (0, 9, 36 …) geliyor ve düzenleme tabloyu bozuyordu.
+- Değiştirdiğiniz rakam/yazı, belgenin kendi gömülü yazı tipiyle yazılır. Her rakamı ayrı yazı tipi alt kümesinde tutan belgelerde de (ör. Word/Calibri çıktıları) görünüm aynı kalır. Gömülü yazı tipinde karşılığı olmayan harfte (ör. Ü) yedek yazı tipi (Carlito/Caladea) kullanılır ve bu size bildirilir.
+- Yanlış yazı tipi nesnesi seçilince harfler arası açılma ve eksik harf oluyordu; aday yazı tipi sayfadaki gerçek glif genişlikleriyle doğrulanır.
+- Ortalı veya sağa yaslı çok satırlı başlıklar düzenlenince hizası bozuluyordu.
+- Dar hücrede yazı tipi biraz geniş çıkınca son kelime gereksiz yeni satıra kayıyordu.
+- Sayfanın önceki içeriğinden kalan karakter aralığı/yatay ölçek ayarları eklenen metne sızmıyor.
+- Çok sayıda düzenleme/geri alma/önizlemeden sonra "bellek yetersiz" hatası: kullanılmayan WASM nesneleri artık hemen serbest bırakılıyor.
+
 ## [1.1.1] - 2026-12-20
 
 ### Eklendi (yazdırma, ilk açılış ve dayanıklılık)

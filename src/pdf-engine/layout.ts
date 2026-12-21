@@ -33,7 +33,11 @@ export function detectLayout(block: TextBlock): BlockLayout {
 }
 
 const unionBox = (a: Rect, b: Rect): Rect => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
-const sameStyle = (a: TextLine, b: TextLine) => a.fontName === b.fontName && Math.abs(a.size - b.size) < 0.15;
+/** Görünüm aynı mı? (Belge düzenleyicileri her parçaya ayrı yazı tipi alt kümesi verebilir; ad değil boyut/kalınlık/renk karşılaştırılır.) */
+const sameStyle = (a: TextLine, b: TextLine) =>
+  Math.abs(a.size - b.size) < 0.15 * a.size && a.bold === b.bold && a.italic === b.italic && a.color.every((v, i) => Math.abs(v - b.color[i]) < 0.05);
+/** Bundan geniş yatay boşluk = ayrı sütun/hücre (boyutun katı). */
+export const COLUMN_GAP = 1.0;
 
 /**
  * Aynı taban çizgisindeki parçaları tek satırda birleştirir. İki yana yaslı metinde MuPDF her kelimeyi ayrı
@@ -43,7 +47,7 @@ export function mergeFragments(lines: TextLine[]): TextLine[] {
   const out: TextLine[] = [];
   for (const l of lines) {
     const prev = out[out.length - 1];
-    if (prev && sameStyle(prev, l) && Math.abs(prev.y - l.y) < 0.6 && l.bbox[0] >= prev.bbox[2] - 1) {
+    if (prev && sameStyle(prev, l) && Math.abs(prev.y - l.y) < 0.6 && l.bbox[0] >= prev.bbox[2] - 1 && l.bbox[0] - prev.bbox[2] <= prev.size * COLUMN_GAP) {
       const gap = l.bbox[0] - prev.bbox[2];
       prev.text = prev.text.replace(/\s+$/, "") + (gap > prev.size * 0.15 ? " " : "") + l.text.replace(/^\s+/, "");
       prev.bbox = unionBox(prev.bbox, l.bbox);
@@ -97,4 +101,27 @@ export function mergeParagraphs(blocks: TextBlock[]): TextBlock[] {
     i = end + 1;
   }
   return out;
+}
+
+/**
+ * MuPDF bir tablo satırının tüm hücrelerini tek blokta verebilir. Aynı taban çizgisindeki satırlar asla aynı
+ * paragraf değildir; dikeyde bitişik (≤1,7 satır aralığı) ve yatayda örtüşen satırlar aynı bloğa bağlanır, gerisi ayrı blok olur.
+ */
+export function splitCells(block: TextBlock): TextBlock[] {
+  const L = block.lines;
+  if (L.length < 2) return [block];
+  const parent = L.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < L.length; i++) {
+    for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j];
+      const dy = Math.abs(b.y - a.y), size = Math.max(a.size, b.size);
+      const overlap = Math.min(a.bbox[2], b.bbox[2]) - Math.max(a.bbox[0], b.bbox[0]) > 0;
+      if (dy > size * 0.5 && dy < size * 1.7 && overlap) parent[find(j)] = find(i);
+    }
+  }
+  const groups = new Map<number, TextLine[]>();
+  L.forEach((l, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r)!.push(l); });
+  if (groups.size === 1) return [block];
+  return [...groups.values()].map((lines, k) => ({ ...block, id: k === 0 ? block.id : `${block.id}.${k}`, lines, bbox: boxOf(lines) }));
 }

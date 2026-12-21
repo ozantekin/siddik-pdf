@@ -18,7 +18,7 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
 
 import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
-import { detectLayout, mergeFragments, mergeParagraphs } from "./layout";
+import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, splitCells } from "./layout";
 export { EngineError };
 
 export interface EditResult {
@@ -37,7 +37,37 @@ export function lockedReason(lines: TextLine[]): string | undefined {
 
 export interface OpenInfo { pageCount: number; repaired: boolean; readOnly: boolean; canPrint: boolean }
 
-interface OrigFont { font: mupdf.Font; ref?: mupdf.PDFObject; cid?: Map<string, number>; bytes?: 1 | 2; widthOf?: (code: number) => number }
+interface MultiPart { ref: mupdf.PDFObject; bytes: 1 | 2; width: (code: number) => number }
+/** Her karakterin farklı bir gömülü alt kümeden (aynı yazı tipi ailesi) alındığı durum. */
+interface Multi { parts: MultiPart[]; pick: Map<string, { p: number; code: number }>; spaceW: number }
+interface OrigFont { font: mupdf.Font; ref?: mupdf.PDFObject; cid?: Map<string, number>; bytes?: 1 | 2; widthOf?: (code: number) => number; multi?: Multi }
+
+/** CIDFont /W ve /DW tablosundan "CID → genişlik (em)" fonksiyonu. */
+function cidWidths(desc: mupdf.PDFObject): ((cid: number) => number) & { has: (cid: number) => boolean } {
+  const dw = desc.get("DW");
+  const def = (dw.isNumber() ? dw.asNumber() : 1000) / 1000;
+  const table = new Map<number, number>();
+  const W = desc.get("W");
+  if (W && !W.isNull() && W.isArray()) {
+    let i = 0;
+    while (i < W.length) {
+      const c = W.get(i).asNumber();
+      const nx = W.get(i + 1);
+      if (nx.isArray()) {
+        for (let k = 0; k < nx.length; k++) table.set(c + k, nx.get(k).asNumber() / 1000);
+        i += 2;
+      } else {
+        const c2 = nx.asNumber(), w = W.get(i + 2).asNumber() / 1000;
+        for (let k = c; k <= c2 && k - c < 70000; k++) table.set(k, w);
+        i += 3;
+      }
+    }
+  }
+  // /W'de ve /DW'de karşılığı olmayan CID'in genişliği belirsizdir (oluşturucu 1000 varsayar): geçersiz sayılır.
+  const fn = ((cid: number) => table.get(cid) ?? def) as ((cid: number) => number) & { has: (cid: number) => boolean };
+  fn.has = (cid) => table.has(cid) || dw.isNumber();
+  return fn;
+}
 
 /** ToUnicode CMap'inden karakter → CID tablosu (yalnızca tek karakterlik eşleşmeler). */
 export function parseToUnicode(cmap: string): Map<string, number> {
@@ -124,6 +154,22 @@ export class PdfEngine {
     if (!this.doc) throw new EngineError("NO_DOC", "Açık bir belge yok.");
     return this.doc;
   }
+  /** Sayfayı yükleyip yapılandırılmış metni verir; iş bitince WASM nesnelerini hemen serbest bırakır. */
+  private withText<T>(i: number, flags: string, fn: (st: mupdf.StructuredText) => T): T {
+    const pg = this.page(i);
+    const st = pg.toStructuredText(flags);
+    try {
+      return fn(st);
+    } finally {
+      try {
+        st.destroy();
+        (pg as unknown as { destroy?: () => void }).destroy?.();
+      } catch {
+        /* zaten serbest */
+      }
+    }
+  }
+
   private page(i: number): mupdf.PDFPage {
     return this.d().loadPage(i);
   }
@@ -158,8 +204,15 @@ export class PdfEngine {
   }
 
   renderPage(i: number, scale: number): Uint8Array {
-    const pix = this.page(i).toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true);
-    return pix.asPNG().slice();
+    const pg = this.page(i);
+    const pix = pg.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true);
+    try {
+      return pix.asPNG().slice();
+    } finally {
+      // WASM belleği GC'yi beklemeden serbest bırakılır (Worker'da bellek baskısı GC'yi tetiklemez).
+      pix.destroy();
+      (pg as unknown as { destroy?: () => void }).destroy?.();
+    }
   }
 
   /**
@@ -195,9 +248,16 @@ export class PdfEngine {
     this._dirty = true;
   }
   private restore(data: Uint8Array): void {
+    // Eski belge WASM belleğinde kalmasın (GC'yi beklemeden serbest bırak).
+    const old = this.doc;
     this.doc = mupdf.Document.openDocument(data, "application/pdf") as mupdf.PDFDocument;
     this.fontCache.clear();
     this._dirty = true;
+    try {
+      (old as unknown as { destroy?: () => void })?.destroy?.();
+    } catch {
+      /* zaten serbest */
+    }
   }
   canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -222,51 +282,75 @@ export class PdfEngine {
 
   // ---------- metin okuma ----------
   private collectLines(pageIndex: number): { block: number; line: TextLine }[] {
-    const st = this.page(pageIndex).toStructuredText("preserve-spans");
+    return this.withText(pageIndex, "preserve-spans", (st) => this.collectLinesFrom(st));
+  }
+
+  private collectLinesFrom(st: mupdf.StructuredText): { block: number; line: TextLine }[] {
     const out: { block: number; line: TextLine }[] = [];
     let block = -1;
-    let cur: { vertical: boolean; text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect } | null = null;
+    interface Cur { vertical: boolean; text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect; right: number; ink: number; split: boolean; q: Rect | null }
+    let cur: Cur | null = null;
+    let lineBox: Rect = [0, 0, 0, 0];
+    let vertical = false;
+    let splitSeen = false;
     const toRgb = (c: number[]): RGB =>
       c.length >= 3 ? [c[0], c[1], c[2]] : c.length === 1 ? [c[0], c[0], c[0]] : [0, 0, 0];
+    const flush = () => {
+      if (cur && cur.text.trim()) {
+        cur.text = cur.text.replace(/\s+$/, "");
+        const name = cur.font.getName();
+        const m = matchFont(name, cur.font.isBold(), cur.font.isItalic());
+        out.push({
+          block,
+          line: {
+            // Satır ortadan bölündüyse (tablo hücreleri) kutu, yalnızca o parçanın harflerinden hesaplanır.
+            bbox: cur.split && cur.q ? ([cur.q[0], Math.min(cur.q[1], cur.bbox[1]), cur.ink, Math.max(cur.q[3], cur.bbox[3])] as Rect) : ([cur.bbox[0], cur.bbox[1], Math.min(cur.bbox[2], cur.ink + 0.5), cur.bbox[3]] as Rect),
+            x: cur.x,
+            y: cur.y,
+            text: cur.text,
+            fontName: name,
+            size: Math.round(cur.size * 100) / 100,
+            color: cur.color,
+            bold: m.bold,
+            italic: m.italic,
+            vertical: cur.vertical || undefined,
+          },
+        });
+      }
+      cur = null;
+    };
     st.walk({
       beginTextBlock: () => {
         block++;
       },
       beginLine: (bbox, wmode) => {
-        cur = { vertical: wmode === 1, text: "", x: 0, y: 0, font: null as unknown as mupdf.Font, size: 0, color: [0, 0, 0], bbox: [...bbox] as Rect };
+        lineBox = [...bbox] as Rect;
+        vertical = wmode === 1;
+        cur = null;
       },
-      onChar: (c, origin, font, size, _quad, color) => {
-        if (!cur) return;
-        if (!cur.text) {
-          cur.x = origin[0];
-          cur.y = origin[1];
-          cur.font = font;
-          cur.size = size;
-          cur.color = toRgb(color as number[]);
+      onChar: (c, origin, font, size, quad, color) => {
+        const xs = [quad[0], quad[2], quad[4], quad[6]], ys = [quad[1], quad[3], quad[5], quad[7]];
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const blank = /\s/.test(c);
+        if (blank && !cur) return; // satır başındaki boşluklar atlanır (x konumu ilk görünür harften)
+        // Aynı satırda çok geniş boşluk (boşluk harfleri dahil) = ayrı sütun/hücre: ayrı satır olarak bölünür.
+        if (cur && !blank && !vertical && x0 - cur.ink > Math.max(size, cur.size) * COLUMN_GAP) {
+          cur.split = true; // ilk parça da kendi harf kutusunu kullanır
+          flush();
+          splitSeen = true;
         }
+        if (!cur) {
+          cur = { vertical, text: "", x: origin[0], y: origin[1], font, size, color: toRgb(color as number[]), bbox: lineBox, right: x1, ink: x1, split: splitSeen, q: null };
+        }
+        if (!blank) cur.ink = x1;
         cur.text += c;
+        cur.right = Math.max(cur.right, x1);
+        cur.q = cur.q ? ([Math.min(cur.q[0], x0), Math.min(cur.q[1], y0), Math.max(cur.q[2], x1), Math.max(cur.q[3], y1)] as Rect) : ([x0, y0, x1, y1] as Rect);
       },
       endLine: () => {
-        if (cur && cur.text.trim()) {
-          const name = cur.font.getName();
-          const m = matchFont(name, cur.font.isBold(), cur.font.isItalic());
-          out.push({
-            block,
-            line: {
-              bbox: cur.bbox,
-              x: cur.x,
-              y: cur.y,
-              text: cur.text,
-              fontName: name,
-              size: Math.round(cur.size * 100) / 100,
-              color: cur.color,
-              bold: m.bold,
-              italic: m.italic,
-              vertical: cur.vertical || undefined,
-            },
-          });
-        }
-        cur = null;
+        // Bölünmüş satırın ilk parçası da kendi harf kutusunu kullanmalı.
+        flush();
+        splitSeen = false;
       },
     });
     return out;
@@ -292,11 +376,11 @@ export class PdfEngine {
         ] as Rect,
       };
     });
-    return mergeParagraphs(blocks).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
+    return mergeParagraphs(blocks.flatMap(splitCells)).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
   }
 
   pageText(pageIndex: number): string {
-    return this.page(pageIndex).toStructuredText("").asText();
+    return this.withText(pageIndex, "", (st) => st.asText());
   }
 
   // ---------- arama (Türkçe duyarlı) ----------
@@ -324,7 +408,7 @@ export class PdfEngine {
         }
         chars = [];
       };
-      this.page(p).toStructuredText("").walk({
+      this.withText(p, "", (st) => st.walk({
         beginLine: () => (chars = []),
         onChar: (c, _o, _f, _s, quad) => {
           const xs = [quad[0], quad[2], quad[4], quad[6]];
@@ -332,7 +416,7 @@ export class PdfEngine {
           chars.push({ c, r: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
         },
         endLine: flush,
-      });
+      }));
       if (rects.length) hits.push({ page: p, rects });
     }
     return hits;
@@ -1068,27 +1152,87 @@ export class PdfEngine {
   private findOriginalFont(pageIndex: number, name: string, text: string): OrigFont | null {
     let found: mupdf.Font | null = null;
     const used = new Set<string>();
+    const seen = new Map<string, mupdf.Font[]>();
+    // Font nesnesi sayfa yok edilince geçersiz olacağından burada sayfa serbest bırakılmaz (kısa ömürlü).
     this.page(pageIndex).toStructuredText("preserve-spans").walk({
       onChar: (c, _o, font) => {
         if (font.getName() !== name) return;
         if (!found) found = font;
         used.add(c);
+        const arr = seen.get(c) ?? [];
+        if (arr.length < 6) arr.push(font);
+        seen.set(c, arr);
       },
     });
     const f = found as mupdf.Font | null;
     if (!f) return null;
+    // Aday PDF font nesnesi, sayfada gerçekten çizilen glifle aynı genişliği veriyor mu? (Aynı adlı nesneler karışabilir.)
+    const check = (ch: string, code: number, width: (c: number) => number) => (seen.get(ch) ?? []).some((sf) => Math.abs(sf.advanceGlyph(code) - width(code)) < 0.02);
     const chars = [...text].filter((ch) => /\S/.test(ch));
-    const cf = this.codeFontOf(pageIndex, name, f);
+    const cf = this.codeFontOf(pageIndex, name, f, chars, check);
     if (cf) {
       // Karakter hem font tablosunda olmalı hem de bu fontla bu sayfada gerçekten çizilmiş olmalı (glifin programda bulunduğundan emin olmak için).
       if (chars.every((ch) => cf.cid.has(ch) && used.has(ch))) return { font: f, ...cf };
-      return null;
+      return this.findOriginalSet(pageIndex, name, chars, f, check);
     }
     for (const ch of chars) {
-      if (!used.has(ch)) return null;
-      if (f.encodeCharacter(ch.codePointAt(0)!) === 0) return null; // font programında bu karakter için glif yok → kutucuk çıkardı
+      if (!used.has(ch)) return this.findOriginalSet(pageIndex, name, chars, f, check);
+      if (f.encodeCharacter(ch.codePointAt(0)!) === 0) return this.findOriginalSet(pageIndex, name, chars, f, check); // font programında bu karakter için glif yok → kutucuk çıkardı
     }
     return { font: f };
+  }
+
+  /**
+   * Aynı yazı tipi ailesinin (alt küme önekleri hariç) sayfadaki tüm gömülü alt kümeleri taranır; her karakter,
+   * onu içeren alt kümeden yazılır. Belge düzenleyicileri çoğu kez her rakama/kelimeye ayrı alt küme verir.
+   */
+  private findOriginalSet(pageIndex: number, name: string, chars: string[], stextFont: mupdf.Font, check?: (ch: string, code: number, width: (c: number) => number) => boolean): OrigFont | null {
+    try {
+      const strip = (n: string) => n.replace(/^[A-Z]{6}\+/, "");
+      const fonts = this.page(pageIndex).getObject().get("Resources").get("Font");
+      if (!fonts || fonts.isNull()) return null;
+      const parts: MultiPart[] = [];
+      const maps: Map<string, number>[] = [];
+      fonts.forEach((val: mupdf.PDFObject) => {
+        const d = val.resolve();
+        if (!d.get("BaseFont").isName() || strip(d.get("BaseFont").asName()) !== strip(name)) return;
+        const tu = d.get("ToUnicode");
+        if (tu.isNull() || !tu.isStream()) return;
+        const map = parseToUnicode(Buffer.from(tu.readStream().asUint8Array()).toString("latin1"));
+        if (!map.size) return;
+        const sub = d.get("Subtype").asName();
+        if (sub === "Type0") {
+          const enc = d.get("Encoding");
+          if (!enc.isName() || enc.asName() !== "Identity-H") return;
+          const w = cidWidths(d.get("DescendantFonts").get(0).resolve());
+          parts.push({ ref: val, bytes: 2, width: w });
+          maps.push(map);
+        } else if (sub === "TrueType" || sub === "Type1") {
+          const first = d.get("FirstChar").asNumber();
+          const widths = d.get("Widths");
+          if (widths.isNull() || !widths.isArray()) return;
+          const w: number[] = [];
+          for (let i = 0; i < widths.length; i++) w.push(widths.get(i).asNumber());
+          for (const code of map.values()) if (code > 255) return;
+          const missing = d.get("FontDescriptor").get("MissingWidth");
+          const miss = missing.isNumber() ? missing.asNumber() : 0;
+          parts.push({ ref: val, bytes: 1, width: (c) => (c >= first && c - first < w.length ? w[c - first] : miss) / 1000 });
+          maps.push(map);
+        }
+      });
+      if (parts.length < 2) return null;
+      const pick = new Map<string, { p: number; code: number }>();
+      for (const ch of new Set(chars)) {
+        const p = maps.findIndex((m, i) => m.has(ch) && (!check || parts[i].bytes === 1 || check(ch, m.get(ch)!, parts[i].width)));
+        if (p < 0) return null;
+        pick.set(ch, { p, code: maps[p].get(ch)! });
+      }
+      const sp = maps.findIndex((m) => m.has(" "));
+      if (sp >= 0) pick.set(" ", { p: sp, code: maps[sp].get(" ")! });
+      return { font: stextFont, multi: { parts, pick, spaceW: sp >= 0 ? parts[sp].width(maps[sp].get(" ")!) : 0.226 } };
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1096,16 +1240,30 @@ export class PdfEngine {
    * Type0/Identity-H (2 baytlık CID) ve ToUnicode'lu basit TrueType/Type1 (1 baytlık kod) fontlar desteklenir.
    * Genişlikler PDF'in kendi tablosundan (basit font: Widths; Type0: gömülü program) alınır.
    */
-  private codeFontOf(pageIndex: number, name: string, font: mupdf.Font): { ref: mupdf.PDFObject; cid: Map<string, number>; bytes: 1 | 2; widthOf: (code: number) => number } | null {
+  private codeFontOf(pageIndex: number, name: string, font: mupdf.Font, want?: string[], check?: (ch: string, code: number, width: (c: number) => number) => boolean): { ref: mupdf.PDFObject; cid: Map<string, number>; bytes: 1 | 2; widthOf: (code: number) => number } | null {
     try {
       const fonts = this.page(pageIndex).getObject().get("Resources").get("Font");
       if (!fonts || fonts.isNull()) return null;
+      // Aynı BaseFont adını taşıyan birden çok font nesnesi olabilir (ör. TrueType + Type0 sürümü): ToUnicode'lu olanı seç.
       let hit: mupdf.PDFObject | null = null;
+      let fallbackHit: mupdf.PDFObject | null = null;
       fonts.forEach((val: mupdf.PDFObject) => {
-        if (hit) return;
-        const d = val.resolve();
-        if (d.get("BaseFont").isName() && d.get("BaseFont").asName() === name) hit = val;
+        const d0 = val.resolve();
+        if (!d0.get("BaseFont").isName() || d0.get("BaseFont").asName() !== name) return;
+        if (!fallbackHit) fallbackHit = val;
+        const t = d0.get("ToUnicode");
+        if (!hit && !t.isNull() && t.isStream()) {
+          const m = parseToUnicode(Buffer.from(t.readStream().asUint8Array()).toString("latin1"));
+          let ok = !want || [...want].every((ch) => m.has(ch));
+          if (ok && want && d0.get("Subtype").asName() === "Type0") {
+            const df0 = d0.get("DescendantFonts").get(0).resolve();
+            const w0 = df0.get("W").isNull() ? null : cidWidths(df0);
+            if (w0) ok = [...want].every((ch) => w0.has(m.get(ch)!) && (!check || check(ch, m.get(ch)!, w0)));
+          }
+          if (ok) hit = val;
+        }
       });
+      if (!hit && !want) hit = fallbackHit; // doğrulanacak karakter yoksa ilk aday
       if (!hit) return null;
       const d = (hit as mupdf.PDFObject).resolve();
       const tu = d.get("ToUnicode");
@@ -1116,7 +1274,11 @@ export class PdfEngine {
       if (sub === "Type0") {
         const enc = d.get("Encoding");
         if (!enc.isName() || enc.asName() !== "Identity-H") return null;
-        return { ref: hit, cid: map, bytes: 2, widthOf: (c) => font.advanceGlyph(c) };
+        // Genişlik PDF'in kendi /W tablosundan: aynı adı taşıyan başka bir alt kümenin font programı yanlış genişlik verebilir.
+        const desc = d.get("DescendantFonts");
+        const df = desc.isNull() ? null : desc.get(0).resolve();
+        const hasW = df && !df.get("W").isNull();
+        return { ref: hit, cid: map, bytes: 2, widthOf: hasW ? cidWidths(df) : (c) => font.advanceGlyph(c) };
       }
       if (sub === "TrueType" || sub === "Type1") {
         const first = d.get("FirstChar").asNumber();
@@ -1168,9 +1330,17 @@ export class PdfEngine {
       font = orig.font;
       ref = orig.ref ?? doc.addFont(orig.font);
     } else ({ font, ref } = await this.getFont(st.fontKey, st.bold, st.italic));
+    const multi = orig?.multi;
     const cidMap = orig?.cid;
     const code = (ch: string): number => (cidMap ? (cidMap.get(ch) ?? 0) : font.encodeCharacter(ch.codePointAt(0)!));
-    const enc = cidMap && orig?.widthOf ? (ch: string) => orig.widthOf!(code(ch)) : undefined;
+    const enc = multi
+      ? (ch: string) => {
+          const pk = multi.pick.get(ch);
+          return pk ? multi.parts[pk.p].width(pk.code) : multi.spaceW;
+        }
+      : cidMap && orig?.widthOf
+        ? (ch: string) => orig.widthOf!(code(ch))
+        : undefined;
     const digits = (orig?.bytes ?? 2) * 2;
     const lines = this.wrap(font, text, st.size, width, enc);
     const step = st.size * st.lineHeight;
@@ -1188,18 +1358,45 @@ export class PdfEngine {
       fonts = doc.newDictionary();
       res.put("Font", fonts);
     }
-    fonts.put(fname, ref);
+    if (multi) multi.parts.forEach((pt, i) => fonts.put(`${fname}_${i}`, pt.ref));
+    else fonts.put(fname, ref);
 
     const [r, g, b] = st.color;
-    let ops = `q ${r} ${g} ${b} rg\n`;
+    // Sayfanın önceki içeriğinden kalan metin durumu (karakter/sözcük aralığı, yatay ölçek, işleme kipi) sızmasın.
+    let ops = `q ${r} ${g} ${b} rg 0 Tc 0 Tw 100 Tz 0 Ts 0 Tr\n`;
     const hexOf = (str: string) => [...str].map((ch) => code(ch).toString(16).padStart(digits, "0")).join("");
+    /** Çok alt kümeli yazım: ardışık aynı alt kümeden karakterler bir TJ'de; alt küme değişince Tf değişir. */
+    const multiShow = (str: string): string => {
+      let out = "";
+      let curP = -1;
+      let buf = "";
+      const flush = () => {
+        if (curP >= 0 && buf) out += `/${fname}_${curP} ${st.size} Tf [${buf}] TJ `;
+        buf = "";
+      };
+      for (const ch of str) {
+        const pk = multi!.pick.get(ch);
+        if (!pk) {
+          if (curP < 0) continue;
+          buf += ` ${(-multi!.spaceW * 1000).toFixed(1)} `;
+          continue;
+        }
+        if (pk.p !== curP) {
+          flush();
+          curP = pk.p;
+        }
+        buf += `<${pk.code.toString(16).padStart(multi!.parts[pk.p].bytes * 2, "0")}>`;
+      }
+      flush();
+      return out;
+    };
     const tm = (px: number, py: number) => mupdf.Matrix.concat([1, 0, 0, -1, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
     lines.forEach((l, i) => {
       const ln = l.text;
       if (!ln) return;
       const py = baseline + i * step;
       const w = this.measure(font, ln, st.size, enc);
-      const justify = st.align === "justify" && !l.last && ln.includes(" ");
+      const justify = !multi && st.align === "justify" && !l.last && ln.includes(" ");
       const dx = st.align === "center" ? (width - w) / 2 : st.align === "right" ? width - w : 0;
       if (justify) {
         // Gerçek boşluk karakterleri korunur (kopyalama/arama bozulmasın); fazladan boşluk TJ ayarıyla dağıtılır.
@@ -1210,7 +1407,7 @@ export class PdfEngine {
         const parts = words.map((wd, k) => `<${hexOf(k < words.length - 1 ? wd + " " : wd)}>${k < words.length - 1 ? ` ${adj.toFixed(2)} ` : ""}`);
         ops += `BT /${fname} ${st.size} Tf ${tm(x, py)} Tm [${parts.join("")}] TJ ET\n`;
       } else {
-        ops += `BT /${fname} ${st.size} Tf ${tm(x + dx, py)} Tm <${hexOf(ln)}> Tj ET\n`;
+        ops += multi ? `BT ${tm(x + dx, py)} Tm ${multiShow(ln)}ET\n` : `BT /${fname} ${st.size} Tf ${tm(x + dx, py)} Tm <${hexOf(ln)}> Tj ET\n`;
       }
       if (st.underline) {
         const uy = py + st.size * 0.12;
@@ -1260,7 +1457,16 @@ export class PdfEngine {
         const [x0, , x1] = this.page(pageIndex).getBounds();
         width = Math.max(width, x1 - x0 - 36 - first.x);
       }
-      const res = await this.writeText(pageIndex, first.x + (offset?.dx ?? 0), first.y + (offset?.dy ?? 0), width, newText, style, orig);
+      // Ortalı / sağa yaslı / iki yana yaslı blokta hizalama blok kutusuna göre yapılır (ilk satırın başına göre değil).
+      let x0 = style.align === "left" ? first.x : block.bbox[0];
+      // Yedek yazı tipi biraz daha geniş olabilir: dar hücrelerde gereksiz satır kaydırmayı önlemek için küçük pay.
+      if (block.lines.length > 1) {
+        const extra = orig ? width * 0.03 + 1.5 : width * 0.15 + 2;
+        width += extra;
+        if (style.align === "center") x0 -= extra / 2;
+        else if (style.align === "right") x0 -= extra;
+      }
+      const res = await this.writeText(pageIndex, x0 + (offset?.dx ?? 0), first.y + (offset?.dy ?? 0), width, newText, style, orig);
       res.fontFallback = !!style.originalFont && !orig;
       res.overflow = res.bottom > block.bbox[3] + 1;
       return res;
