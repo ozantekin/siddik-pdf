@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { FormInfo, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -1177,6 +1177,60 @@ export class PdfEngine {
         });
       });
     return out;
+  }
+
+  /** Belgedeki form özeti. XFA ise alanlar doldurulamaz (yalnızca AcroForm desteklenir). */
+  getFormInfo(): FormInfo {
+    let fields = 0, signatures = 0, xfa = false;
+    try {
+      const af = this.d().getTrailer().get("Root").get("AcroForm");
+      xfa = af.isDictionary() && !af.get("XFA").isNull();
+    } catch { /* form yok */ }
+    for (let i = 0; i < this.pageCount(); i++)
+      for (const w of this.page(i).getWidgets()) {
+        if (w.getFieldType() === "signature") signatures++;
+        else if (w.isCheckbox() || w.isRadioButton() || w.isText() || w.isChoice()) fields++;
+      }
+    return { fields, signatures, xfa };
+  }
+
+  /** Tüm doldurulabilir alanları boşaltır (salt okunurlara dokunmaz). Tek geri al adımı. Dönüş: değişen alan sayısı. */
+  clearForm(): number {
+    this.beforeMutation();
+    let n = 0;
+    for (let i = 0; i < this.pageCount(); i++) {
+      const page = this.page(i);
+      for (const w of page.getWidgets()) {
+        if (w.isReadOnly()) continue;
+        if (w.isCheckbox() || w.isRadioButton()) {
+          if (PdfEngine.isOn(w)) { w.toggle(); n++; }
+        } else if (w.isText()) {
+          if (w.getValue() !== "") { w.setTextValue(""); n++; }
+        } else if (w.isChoice()) {
+          if (w.getValue() !== "") { w.setChoiceValue(""); n++; }
+        } else continue;
+        w.update();
+      }
+      page.update();
+    }
+    return n;
+  }
+
+  /** Form alanlarını sayfaya işler ve alanları kaldırır ("Formu düzleştir"). Geri alınabilir. */
+  flattenForm(): void {
+    this.beforeMutation();
+    this.d().bake(false, true);
+    this.restore(this.snapshot());
+  }
+
+  /** (x,y) merkezli ✓ veya ✗ işareti çizer (yazı tipi gerektirmez; Ink yorumu olarak, Yorumlar'da listelenir). */
+  addCheckMark(pageIndex: number, kind: "check" | "cross", x: number, y: number, size = 14, color: RGB = [0.05, 0.05, 0.05]): number {
+    const r = size / 2;
+    const strokes: [number, number][][] =
+      kind === "check"
+        ? [[[x - r * 0.9, y + r * 0.05], [x - r * 0.3, y + r * 0.75], [x + r, y - r * 0.8]]]
+        : [[[x - r * 0.8, y - r * 0.8], [x + r * 0.8, y + r * 0.8]], [[x + r * 0.8, y - r * 0.8], [x - r * 0.8, y + r * 0.8]]];
+    return this.addInk(pageIndex, strokes, color, Math.max(1.2, size / 8));
   }
 
   /** Metin/seçim için string, onay kutusu ve radyo için boolean (radyoda true = bu seçeneği seç). */

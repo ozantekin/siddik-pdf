@@ -146,3 +146,9 @@ export interface CommentObj {
   fill: RGB | null;
   movable: boolean;
 }
+
+export interface FormInfo {
+  fields: number; // doldurulabilir alan sayısı (imza/düğme hariç)
+  signatures: number; // yalnızca görüntülenebilen imza alanları
+  xfa: boolean; // XFA tabanlı form: desteklenmez, salt okunur
+}

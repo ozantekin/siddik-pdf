@@ -17,6 +17,10 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 - İmzanın altına tarih ekleme seçeneği.
 - En fazla 5 imza saklanır; imzalar artık uygulamanın veri klasöründe tutulur (eski kayıtlar otomatik taşınır).
 - İmza penceresinde bir kez "bu görüntü e-İmza değildir" notu.
+- Form: "Bu formda N doldurulabilir alan var" bilgisi, üstten alta/soldan sağa Tab sırası.
+- Form: "Formu temizle" ve "Formu düzleştir" (ikisi de onay ister, geri alınabilir).
+- Form: alanı olmayan düz formlara ✓ ve ✗ işareti koyma.
+- Form: imza alanları yalnızca görüntülenir (bilgi notuyla); XFA biçimli formlar uyarıyla salt okunur açılır.
 - Araç çubuğundaki "Vurgula" düğmesi "İşaretle" oldu.
 
 ### Düzeltildi

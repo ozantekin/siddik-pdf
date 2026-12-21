@@ -1,4 +1,5 @@
 import { shortcutLabel } from "../../shortcuts";
+import { FormPanel } from "../form/FormPanel";
 import { t } from "../../i18n";
 import { useStore } from "../../store";
 import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
@@ -20,7 +21,7 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <><h3>Formu Doldur</h3><p className="hint">Alanlara tıklayıp yazın; değer alandan çıkınca PDF'e işlenir. Geri al çalışır.</p></> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <FormPanel /> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
       {mode === "draw" || mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !editing ? (
         <p className="hint">{t("format.hint", { commit: shortcutLabel("commit") })}</p>
       ) : (

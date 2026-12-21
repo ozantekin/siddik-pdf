@@ -58,6 +58,8 @@ interface State {
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
   signDate: boolean;
+  formTool: "fill" | "check" | "cross";
+  formInfo: import("./pdf-engine/text-model").FormInfo | null;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
   styleTouched: boolean;
@@ -112,6 +114,8 @@ export const useStore = create<State>((set) => ({
   passwordPrompt: null,
   pendingSignature: null,
   signDate: false,
+  formTool: "fill",
+  formInfo: null,
   notice: null,
   dirty: false,
   styleTouched: false,

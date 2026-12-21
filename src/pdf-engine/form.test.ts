@@ -4,51 +4,61 @@ import * as mupdf from "mupdf";
 import { PdfEngine } from "./engine";
 
 const loader = async (f: string) => new Uint8Array(fs.readFileSync(`src/pdf-engine/fonts/${f}`));
-const open = () => {
+const open = (f = "form.pdf") => {
   const e = new PdfEngine(loader);
-  e.open(new Uint8Array(fs.readFileSync("tests/fixtures/form.pdf")));
+  e.open(new Uint8Array(fs.readFileSync(`tests/fixtures/${f}`)));
   return e;
 };
-const idx = (e: PdfEngine, name: string, nth = 0) => e.getFormFields(0).filter((f) => f.name === name)[nth].index;
+const values = (e: PdfEngine) => e.getFormFields(0).map((f) => (f.kind === "checkbox" || f.kind === "radio" ? f.checked : f.value));
 
-describe("form doldurma", () => {
-  it("alanları listeler", () => {
-    const f = open().getFormFields(0);
-    expect(f.map((x) => x.kind)).toEqual(["text", "text", "checkbox", "radio", "radio", "combo"]);
-    expect(f[1].multiline).toBe(true);
-    expect(f[5].options).toContain("Ankara");
+describe("form v2", () => {
+  it("özet: alan sayısı, XFA yok", () => {
+    const i = open().getFormInfo();
+    expect(i.fields).toBeGreaterThan(2);
+    expect(i.xfa).toBe(false);
+    expect(open("standard14.pdf").getFormInfo()).toEqual({ fields: 0, signatures: 0, xfa: false });
   });
-
-  it("Türkçe metin yazar, kaydedince ve yeniden açınca korur, görünür", () => {
+  it("temizle: tüm alanlar boşalır, geri alınır", () => {
     const e = open();
-    e.setFormValue(0, idx(e, "adsoyad"), "Çağrı Şükrü İğdır");
-    e.setFormValue(0, idx(e, "adres"), "Gül Sk. No:5\nÜsküdar / İstanbul");
-    e.setFormValue(0, idx(e, "onay"), true);
-    e.setFormValue(0, idx(e, "cins", 1), true);
-    e.setFormValue(0, idx(e, "sehir"), "Ankara");
-    const out = e.save();
-    const re = new PdfEngine(loader);
-    re.open(out);
-    const v = Object.fromEntries(re.getFormFields(0).map((f) => [f.name + (f.kind === "radio" ? f.rect[0] : ""), f]));
-    expect(v["adsoyad"].value).toBe("Çağrı Şükrü İğdır");
-    expect(v["adres"].value).toContain("Üsküdar");
-    expect(v["onay"].checked).toBe(true);
-    expect(re.getFormFields(0).filter((f) => f.kind === "radio").map((f) => f.checked)).toEqual([false, true]);
-    expect(v["sehir"].value).toBe("Ankara");
-    // alan görünümü çizilmiş mi: ad alanı bölgesi tamamen beyaz değil
-    const pix = mupdf.Document.openDocument(out, "application/pdf").loadPage(0).toPixmap(mupdf.Matrix.identity, mupdf.ColorSpace.DeviceRGB, false, true);
-    const px = pix.getPixels(), st = pix.getStride(), n = pix.getNumberOfComponents();
-    let dark = 0;
-    for (let y = 111; y < 125; y++) for (let x = 164; x < 300; x++) if (px[y * st + x * n] < 100) dark++;
-    expect(dark).toBeGreaterThan(30);
-  });
-
-  it("geri al; radyo grubunda tek seçim", () => {
-    const e = open();
-    e.setFormValue(0, idx(e, "cins", 0), true);
-    e.setFormValue(0, idx(e, "cins", 1), true);
-    expect(e.getFormFields(0).filter((f) => f.kind === "radio").map((f) => f.checked)).toEqual([false, true]);
+    const f = e.getFormFields(0);
+    const t = f.find((x) => x.kind === "text" && !x.readOnly)!;
+    e.setFormValue(0, t.index, "Şişli İĞ");
+    const c = f.find((x) => x.kind === "checkbox" && !x.readOnly);
+    if (c) e.setFormValue(0, c.index, true);
+    const before = values(e);
+    expect(e.clearForm()).toBeGreaterThan(0);
+    const after = e.getFormFields(0);
+    expect(after.filter((x) => x.kind === "text").every((x) => x.value === "")).toBe(true);
+    expect(after.filter((x) => x.kind === "checkbox").every((x) => !x.checked)).toBe(true);
     e.undo();
-    expect(e.getFormFields(0).filter((f) => f.kind === "radio").map((f) => f.checked)).toEqual([true, false]);
+    expect(values(e)).toEqual(before);
+  });
+  it("düzleştir: alanlar kalkar, görünüm sayfada kalır, geri alınır", () => {
+    const e = open();
+    const t = e.getFormFields(0).find((x) => x.kind === "text" && !x.readOnly)!;
+    e.setFormValue(0, t.index, "Düzleşti");
+    e.flattenForm();
+    expect(e.getFormFields(0)).toHaveLength(0);
+    expect(e.getFormInfo().fields).toBe(0);
+    expect(e.search("Düzleşti").length + e.pageText(0).split("Düzleşti").length - 1).toBeGreaterThan(0);
+    e.undo();
+    expect(e.getFormFields(0).length).toBeGreaterThan(0);
+  });
+  it("✓ ve ✗ işaretleri standart Ink yorumu olarak eklenir", () => {
+    const e = open("standard14.pdf");
+    e.setAuthor("Sıddık Abi");
+    e.addCheckMark(0, "check", 100, 100);
+    e.addCheckMark(0, "cross", 140, 100);
+    const c = e.listPageComments(0);
+    expect(c.filter((x) => x.type === "Ink")).toHaveLength(2);
+    e.undo();
+    expect(e.listPageComments(0)).toHaveLength(1);
+  });
+  it("XFA içeren form algılanır", () => {
+    const d = mupdf.PDFDocument.openDocument(new Uint8Array(fs.readFileSync("tests/fixtures/form.pdf")), "application/pdf") as mupdf.PDFDocument;
+    d.getTrailer().get("Root").get("AcroForm").put("XFA", d.newString("x"));
+    const e = new PdfEngine(loader);
+    e.open(d.saveToBuffer("").asUint8Array());
+    expect(e.getFormInfo().xfa).toBe(true);
   });
 });

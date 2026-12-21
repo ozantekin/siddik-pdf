@@ -6,9 +6,9 @@ export const FEATURES = {
   /** Modül 2: şekiller, metin kutusu yorumu, yorumlar paneli, seçme/taşıma/renk, kalıcı hale getirme. */
   annotationsV2: true,
   /** Modül 1: yazı tipiyle imza, paraf, eşik kaydırıcısı. (Henüz yapılmadı.) */
-  signatureV2: false,
+  signatureV2: true,
   /** Modül 3: formu temizle/düzleştir, ✓/✗ damgaları. (Henüz yapılmadı.) */
-  formsV2: false,
+  formsV2: true,
   /** Modül 4: görsel filigran, üst/alt bilgi, kaldırma. (Henüz yapılmadı.) */
   headerFooterV2: false,
   /** Modül 5: izinler, sahip parolası. (Henüz yapılmadı.) */
