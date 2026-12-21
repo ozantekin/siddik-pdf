@@ -683,6 +683,28 @@ export class PdfEngine {
     return all[all.length - 1];
   }
 
+  /**
+   * Paraf: aynı görseli her sayfanın sağ alt köşesine koyar. Tek geri al adımıdır.
+   * Sayfa boyutu ve dönüşü (rotate) ne olursa olsun görünen sağ alt köşeye yerleşir. Yerleştirilen sayfa sayısını döndürür.
+   */
+  stampInitials(data: Uint8Array, opts: { skipFirst: boolean; width: number; margin: number }): number {
+    let img: mupdf.Image;
+    try {
+      img = new mupdf.Image(data);
+    } catch {
+      throw new EngineError("INVALID", "Bu görsel okunamadı.");
+    }
+    this.beforeMutation();
+    const w = opts.width, h = (w * img.getHeight()) / img.getWidth();
+    let n = 0;
+    for (let i = opts.skipFirst ? 1 : 0; i < this.pageCount(); i++) {
+      const [x0, y0, x1, y1] = this.page(i).getBounds();
+      this.placeImage(i, img, [w, 0, 0, h, x1 - x0 - opts.margin - w, y1 - y0 - opts.margin - h]);
+      n++;
+    }
+    return n;
+  }
+
   /** Mevcut görsele afin dönüşüm uygular (taşı/boyutlandır/döndür): sayfa uzayında `m` ile. */
   transformImage(pageIndex: number, index: number, m: Matrix6): ImageObj | null {
     const found = this.walkImages(pageIndex)[index];

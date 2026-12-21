@@ -50,6 +50,12 @@ export const browserFs: FileSystem = {
   async readRecovery(name) {
     return recovery.get(name) ?? null;
   },
+  async readPrivate(name) {
+    return localStorage.getItem(`private.${name}`);
+  },
+  async writePrivate(name, text) {
+    localStorage.setItem(`private.${name}`, text);
+  },
   async clearRecovery(name) {
     recovery.delete(name);
   },

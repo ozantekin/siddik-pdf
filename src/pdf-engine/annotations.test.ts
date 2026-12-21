@@ -114,3 +114,22 @@ describe("işaretleme v2", () => {
     expect(c[1].author).toBe("");
   });
 });
+
+describe("paraf (tüm sayfalara)", () => {
+  it("her sayfanın sağ alt köşesine tek geri al adımıyla yerleşir; ilk sayfa atlanabilir", () => {
+    const png = new Uint8Array(fs.readFileSync("tests/fixtures/sig.png"));
+    const e = new PdfEngine(loader);
+    e.open(new Uint8Array(fs.readFileSync("tests/fixtures/big-300.pdf")));
+    const total = e.pageCount();
+    const n = e.stampInitials(png, { skipFirst: true, width: 48, margin: 24 });
+    expect(n).toBe(total - 1);
+    expect(e.getImages(0).length).toBe(0);
+    const last = e.getImages(total - 1);
+    expect(last.length).toBe(1);
+    const { width: sw, height: sh } = e.allPageSizes()[total - 1];
+    expect(last[0].bbox[2]).toBeCloseTo(sw - 24, 0);
+    expect(last[0].bbox[3]).toBeCloseTo(sh - 24, 0);
+    e.undo();
+    expect(e.getImages(total - 1).length).toBe(0);
+  });
+});

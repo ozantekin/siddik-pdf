@@ -20,6 +20,9 @@ export interface FileSystem {
   writeRecovery(name: string, data: Uint8Array): Promise<void>;
   readRecovery(name: string): Promise<Uint8Array | null>;
   clearRecovery(name: string): Promise<void>;
+  /** Uygulamaya özel gizli veri (ör. kayıtlı imzalar). Yalnızca bu bilgisayarda saklanır; log veya sorun paketine girmez. */
+  readPrivate(name: string): Promise<string | null>;
+  writePrivate(name: string, text: string): Promise<void>;
 }
 
 export { isTauri } from "./platform";

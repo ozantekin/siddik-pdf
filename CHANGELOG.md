@@ -11,6 +11,12 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 - İşaretlemeler seçilip taşınır, rengi değiştirilir, silinir; hepsi geri alınabilir.
 - Ayarlar: yorumlarda yazar adı (ilk kullanımda bir kez sorulur, boş bırakılabilir).
 - "Kalıcı hale getir": işaretlemeleri sayfaya işler (onay ister, geri alınabilir).
+- İmza: yazı tipiyle (3 el yazısı seçeneği, Türkçe harfler tam) imza oluşturma, kalem kalınlığı, yumuşatılmış çizim.
+- İmza: fotoğraf/taramadan imzada arka plan temizliği kaydırıcısı, eğiklik düzeltme (otomatik ve elle), kırpma ve önizleme.
+- Paraf: ayrı kaydedilir, tek tıkla tüm sayfaların sağ alt köşesine eklenir (ilk sayfa hariç seçeneği), tek adımda geri alınır.
+- İmzanın altına tarih ekleme seçeneği.
+- En fazla 5 imza saklanır; imzalar artık uygulamanın veri klasöründe tutulur (eski kayıtlar otomatik taşınır).
+- İmza penceresinde bir kez "bu görüntü e-İmza değildir" notu.
 - Araç çubuğundaki "Vurgula" düğmesi "İşaretle" oldu.
 
 ### Düzeltildi

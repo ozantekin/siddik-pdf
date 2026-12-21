@@ -57,6 +57,7 @@ interface State {
   protectedDoc: boolean;
   passwordPrompt: { file: import("./platform/fs").OpenedFile; recovered: boolean; wrong: boolean } | null;
   pendingSignature: { dataUrl: string; w: number; h: number } | null;
+  signDate: boolean;
   notice: { text: string; kind: "info" | "warn" | "error" } | null;
   dirty: boolean;
   styleTouched: boolean;
@@ -110,6 +111,7 @@ export const useStore = create<State>((set) => ({
   protectedDoc: false,
   passwordPrompt: null,
   pendingSignature: null,
+  signDate: false,
   notice: null,
   dirty: false,
   styleTouched: false,

@@ -79,6 +79,14 @@ export const tauriFs: FileSystem = {
     const f = `recovery/${name}`;
     return (await exists(f, AD)) ? await readFile(f, AD) : null;
   },
+  async readPrivate(name) {
+    const f = `private/${name}`;
+    return (await exists(f, AD)) ? new TextDecoder().decode(await readFile(f, AD)) : null;
+  },
+  async writePrivate(name, text) {
+    await ensureDir("private");
+    await writeFile(`private/${name}`, new TextEncoder().encode(text), AD);
+  },
   async clearRecovery(name) {
     const f = `recovery/${name}`;
     if (await exists(f, AD)) await remove(f, AD);
