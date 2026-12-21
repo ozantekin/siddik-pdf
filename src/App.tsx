@@ -172,7 +172,7 @@ export default function App() {
           <ModeBtn m="markup" icon={<Highlighter size={16} />} label={t("mode.markup")} />
           <button onClick={() => set({ signatureDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="signbtn"><PenLine size={16} />{t("mode.sign")}</button>
           <button onClick={() => set({ stampDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="stampbtn"><Stamp size={16} />Filigran / Sayfa No</button>
-          <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
+          <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
           <button onClick={() => set({ compressDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="compressbtn"><Minimize2 size={16} />Sıkıştır</button>
           <button onClick={() => set({ ocrDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="ocrbtn"><ScanText size={16} />OCR</button>
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />

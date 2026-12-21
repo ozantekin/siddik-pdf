@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ALL_PERMS, type PermSet, type ProtectionInfo } from "../../pdf-engine/text-model";
 import { Lock, X } from "lucide-react";
 import { engine } from "../../engine-instance";
 import { openData } from "../../file-ops";
@@ -33,45 +34,99 @@ export function OpenPasswordDialog() {
   );
 }
 
-/** Belgeye parola koyar / değiştirir / kaldırır (kaydederken uygulanır). */
+/** Belgeye açma parolası ve/veya sahip parolası + izin kısıtları koyar, değiştirir, kaldırır (kaydederken uygulanır). */
 export function ProtectDialog() {
-  const { protectDialog, protectedDoc, set } = useStore();
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
+  const { protectDialog, set } = useStore();
+  const [info, setInfo] = useState<ProtectionInfo | null>(null);
+  const [useUser, setUseUser] = useState(true);
+  const [user, setUser] = useState("");
+  const [user2, setUser2] = useState("");
+  const [restrict, setRestrict] = useState(false);
+  const [owner, setOwner] = useState("");
+  const [owner2, setOwner2] = useState("");
+  const [perms, setPerms] = useState<PermSet>({ ...ALL_PERMS });
   const [err, setErr] = useState("");
-  if (!protectDialog) return null;
-  const close = () => { setA(""); setB(""); setErr(""); set({ protectDialog: false }); };
-  const apply = async (pw: string | null) => {
-    if (pw !== null) {
-      if (!pw) return setErr("Parola boş olamaz.");
-      if (/[,=]/.test(pw)) return setErr("Parola virgül (,) ve eşittir (=) içeremez.");
-      if (pw !== b) return setErr("İki parola aynı değil.");
+  useEffect(() => {
+    if (!protectDialog) return;
+    setErr("");
+    void engine.getProtection().then((i) => {
+      setInfo(i);
+      setPerms(i.protected ? i.perms : { ...ALL_PERMS });
+      setRestrict(i.restricted);
+      setUseUser(i.protected ? i.hasUserPassword : true);
+    });
+  }, [protectDialog]);
+  if (!protectDialog || !info) return null;
+  const close = () => { setUser(""); setUser2(""); setOwner(""); setOwner2(""); setErr(""); set({ protectDialog: false }); };
+  const locked = info.protected && !info.canChange;
+  const done = (text: string, prot: boolean) => { set({ protectedDoc: prot, dirty: true, notice: { kind: "info", text } }); close(); };
+  const apply = async () => {
+    const eff = restrict ? perms : { ...ALL_PERMS };
+    if (useUser) {
+      if (!user) return setErr("Açma parolası boş olamaz.");
+      if (user !== user2) return setErr("Açma parolaları aynı değil.");
     }
+    if (restrict) {
+      if (Object.values(eff).every(Boolean)) return setErr("En az bir izni kapatın ya da kısıtlamayı kaldırın.");
+      if (!owner) return setErr("İzinleri kısıtlamak için sahip parolası gerekir.");
+      if (owner !== owner2) return setErr("Sahip parolaları aynı değil.");
+      if (useUser && owner === user) return setErr("Sahip parolası açma parolasından farklı olmalı; yoksa kısıtlar parolayı bilen herkes için kalkar.");
+    }
+    if (!useUser && !restrict) return setErr("Bir açma parolası belirleyin ya da izinleri kısıtlayın.");
     try {
-      await engine.setPassword(pw);
-      set({ protectedDoc: pw !== null, dirty: true, notice: { kind: "info", text: pw === null ? "Parola koruması kaldırıldı. Kaydedince uygulanır." : "Parola belirlendi. Kaydedince uygulanır." } });
-      close();
+      await engine.setProtection({ userPassword: useUser ? user : "", ownerPassword: restrict ? owner : user, perms: eff });
+      done("Koruma belirlendi. Kaydedince uygulanır.", true);
     } catch (e) {
       console.error(e);
-      setErr("Parola ayarlanamadı.");
+      setErr(e instanceof Error && e.message ? e.message : "Koruma ayarlanamadı.");
     }
   };
+  const remove = async () => {
+    try {
+      await engine.setProtection(null);
+      done("Koruma kaldırıldı. Kaydedince uygulanır.", false);
+    } catch (e) {
+      console.error(e);
+      setErr(e instanceof Error && e.message ? e.message : "Koruma kaldırılamadı.");
+    }
+  };
+  const P: [keyof PermSet, string][] = [["print", "Yazdırma"], ["copy", "Metin/görsel kopyalama"], ["edit", "Düzenleme"], ["annotate", "Not ve işaretleme"], ["fillForms", "Form doldurma"]];
   return (
     <div className="modal" onClick={close}>
-      <form className="dlg" style={{ width: 440 }} role="dialog" aria-label="Parola koruması" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void apply(a); }}>
+      <form className="dlg" style={{ width: 480 }} role="dialog" aria-label="Parola koruması" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void apply(); }}>
         <div className="dhead"><h3><Lock size={16} /> Parola koruması</h3><button type="button" onClick={close} title="Kapat"><X size={16} /></button></div>
-        <p className="hint">{protectedDoc ? "Bu belge parolalı. Parolayı değiştirebilir veya kaldırabilirsiniz." : "Parola koyduğunuzda belge AES-256 ile şifrelenir; parola olmadan açılamaz."} <b>Parolayı unutursanız belge kurtarılamaz.</b></p>
-        <div className="form">
-          <label>Yeni parola <input data-testid="pw-new" type="password" value={a} onChange={(e) => setA(e.target.value)} /></label>
-          <label>Tekrar <input data-testid="pw-again" type="password" value={b} onChange={(e) => setB(e.target.value)} /></label>
-        </div>
+        {locked ? (
+          <p className="hint" data-testid="pw-locked">Bu belgenin izinleri kısıtlı ve bunları yalnızca belgenin sahibi değiştirebilir. Dosyayı <b>sahip parolasıyla</b> açarsanız burada değiştirebilir veya kaldırabilirsiniz. Sıddık PDF izin kısıtlarını aşmaz.</p>
+        ) : (
+          <>
+            <p className="hint">{info.protected ? "Bu belge korumalı; aşağıdan değiştirebilir veya kaldırabilirsiniz." : "Koruma, belge AES-256 ile şifrelenerek kaydedilirken uygulanır."} <b>Parolayı unutursanız belge kurtarılamaz.</b></p>
+            <label className="chk"><input data-testid="pw-use-user" type="checkbox" checked={useUser} onChange={(e) => setUseUser(e.target.checked)} /> Açmak için parola iste</label>
+            {useUser && (
+              <div className="form">
+                <label>Açma parolası <input data-testid="pw-new" type="password" value={user} onChange={(e) => setUser(e.target.value)} /></label>
+                <label>Tekrar <input data-testid="pw-again" type="password" value={user2} onChange={(e) => setUser2(e.target.value)} /></label>
+              </div>
+            )}
+            <label className="chk"><input data-testid="pw-restrict" type="checkbox" checked={restrict} onChange={(e) => setRestrict(e.target.checked)} /> İzinleri kısıtla (sahip parolasıyla)</label>
+            {restrict && (
+              <div className="form">
+                <div className="row" style={{ flexWrap: "wrap" }}>
+                  {P.map(([k, l]) => <label key={k} className="chk"><input data-testid={`perm-${k}`} type="checkbox" checked={perms[k]} onChange={(e) => setPerms({ ...perms, [k]: e.target.checked })} /> {l} serbest</label>)}
+                </div>
+                <label>Sahip parolası <input data-testid="pw-owner" type="password" value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
+                <label>Tekrar <input data-testid="pw-owner2" type="password" value={owner2} onChange={(e) => setOwner2(e.target.value)} /></label>
+                <p className="hint">Dikkat: izin kısıtları, kurallara uyan programlarca (Acrobat, tarayıcılar) uygulanır; gerçek gizlilik için açma parolası kullanın.</p>
+              </div>
+            )}
+          </>
+        )}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="row" style={{ marginTop: 10 }}>
           <button type="button" onClick={close}>Vazgeç</button>
-          {protectedDoc && <button type="button" data-testid="pw-remove" onClick={() => void apply(null)}>Korumayı kaldır</button>}
-          <button className="primary" type="submit" data-testid="pw-apply">{protectedDoc ? "Parolayı değiştir" : "Parola koy"}</button>
+          {info.protected && !locked && <button type="button" data-testid="pw-remove" onClick={() => void remove()}>Korumayı kaldır</button>}
+          {!locked && <button className="primary" type="submit" data-testid="pw-apply">{info.protected ? "Korumayı güncelle" : "Koru"}</button>}
         </div>
-        <p className="hint">Not: Parola kaydedilene kadar dosyaya yazılmaz. Geri al bu işlemi kapsamaz.</p>
+        <p className="hint">Not: Koruma kaydedilene kadar dosyaya yazılmaz. Geri al bu işlemi kapsamaz.</p>
       </form>
     </div>
   );

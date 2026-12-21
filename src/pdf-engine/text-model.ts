@@ -172,3 +172,25 @@ export interface FormInfo {
   signatures: number; // yalnızca görüntülenebilen imza alanları
   xfa: boolean; // XFA tabanlı form: desteklenmez, salt okunur
 }
+
+/** PDF izinleri (sahip parolası olmadan geçerli olanlar). */
+export interface PermSet {
+  print: boolean;
+  copy: boolean;
+  edit: boolean;
+  annotate: boolean;
+  fillForms: boolean;
+}
+export const ALL_PERMS: PermSet = { print: true, copy: true, edit: true, annotate: true, fillForms: true };
+export interface ProtectionInfo {
+  protected: boolean;
+  hasUserPassword: boolean; // açmak için parola gerekiyor mu
+  perms: PermSet;
+  restricted: boolean; // en az bir izin kapalı
+  canChange: boolean; // koruma değiştirilebilir/kaldırılabilir mi (sahip parolasıyla açıldı veya kısıtsız)
+}
+export interface ProtectionRequest {
+  userPassword: string; // "" = açmak için parola istenmez (yalnızca izinler)
+  ownerPassword: string; // izinleri değiştirmek için; kısıtlama varsa zorunlu
+  perms: PermSet;
+}

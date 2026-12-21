@@ -12,7 +12,11 @@ test("düzenlemeye izin vermeyen PDF: salt okunur şeridi, düzenleme araçları
   await expect(page.getByTestId("infostrip")).toContainText("düzenlemeye izin vermiyor");
   await expect(page.getByRole("button", { name: /Metni Düzenle/ })).toBeDisabled();
   await expect(page.getByTestId("signbtn")).toBeDisabled();
-  await expect(page.getByTestId("protectbtn")).toBeDisabled();
+  // Parola düğmesi açık: yalnızca kısıtların neden değiştirilemediğini söyler (izinler aşılmaz)
+  await page.getByTestId("protectbtn").click();
+  await expect(page.getByTestId("pw-locked")).toBeVisible();
+  await expect(page.getByTestId("pw-remove")).toHaveCount(0);
+  await page.getByRole("button", { name: "Vazgeç" }).click();
   await expect(page.getByRole("button", { name: /Kaydet/ }).first()).toBeDisabled();
   await expect(page.getByAltText("Sayfa 1")).toBeVisible(); // yine de görüntülenebilir
 });

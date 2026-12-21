@@ -1,5 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
+import { ALL_PERMS, type PermSet, type ProtectionInfo, type ProtectionRequest } from "./text-model";
 import type { FormInfo, ImageWatermarkOptions, HeaderFooterOptions, StampKind, StampCounts, StampLayer, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
@@ -108,7 +109,9 @@ export class PdfEngine {
   private fontData = new Map<string, Uint8Array>();
   private _dirty = false;
   /** Kaydederken uygulanacak parola (null = korumasız). Açılışta parolalı belge korumalı kalır. */
-  private protection: string | null = null;
+  private protection: { user: string; owner: string; perms: PermSet } | null = null;
+  /** Sahip parolasıyla açıldı (veya izinler kısıtsız): koruma değiştirilebilir. */
+  private canChangeProtection = true;
 
   private loadFont: FontLoader;
   constructor(loadFont: FontLoader) {
@@ -129,9 +132,19 @@ export class PdfEngine {
     if (!(doc instanceof mupdf.PDFDocument)) throw new EngineError("NOT_PDF", "Bu dosya bir PDF değil.");
     // DİKKAT: MuPDF'te doğrulamadan sonra needsPassword() çağırmak içerik çözmeyi bozuyor; yalnızca bir kez, önce çağır.
     const encrypted = doc.needsPassword();
-    if (encrypted && !doc.authenticatePassword(password ?? "")) {
+    const auth = encrypted ? doc.authenticatePassword(password ?? "") : 0;
+    if (encrypted && !auth) {
       throw new EngineError("PASSWORD", "Bu PDF parola ile korunuyor.");
     }
+    const permsOf = (): PermSet => {
+      // /P, sahip parolasıyla açılsa da özgün izinleri gösterir (hasPermission sahibe hep true döner)
+      try {
+        const p = doc.getTrailer().get("Encrypt").get("P").asNumber() | 0;
+        return { print: !!(p & 4), edit: !!(p & 8), copy: !!(p & 16), annotate: !!(p & 32), fillForms: !!(p & 256) };
+      } catch {
+        return { ...ALL_PERMS };
+      }
+    };
     let pageCount: number;
     try {
       pageCount = doc.countPages();
@@ -140,7 +153,21 @@ export class PdfEngine {
     } catch {
       throw new EngineError("UNREADABLE", "Bu dosya açılamadı; dosya bozuk olabilir.");
     }
-    this.protection = encrypted ? (password ?? "") : null;
+    // Açma parolası boş (yalnızca sahip parolalı) belgelerde needsPassword() false döner; şifrelemeyi /Encrypt'ten de anla.
+    let hasEncrypt = encrypted;
+    if (!hasEncrypt) {
+      try { hasEncrypt = !doc.getTrailer().get("Encrypt").isNull(); } catch { /* şifresiz */ }
+    }
+    if (hasEncrypt) {
+      const perms = permsOf();
+      const owner = (auth & 4) !== 0;
+      // Sahip parolası bilinmiyorsa kısıtlamalar korunsun diye rastgele bir sahip parolası atanır (kaydedilen kopyada izinler değişmez).
+      this.protection = { user: password ?? "", owner: owner ? (password ?? "") : PdfEngine.randomPassword(), perms };
+      this.canChangeProtection = owner || Object.values(perms).every(Boolean);
+    } else {
+      this.protection = null;
+      this.canChangeProtection = true;
+    }
     this.doc = doc;
     this.undoStack = [];
     this.redoStack = [];
@@ -228,12 +255,40 @@ export class PdfEngine {
     return this.protection !== null;
   }
 
-  /** Kaydederken uygulanacak parolayı ayarlar; null korumayı kaldırır. Geri al listesine girmez. */
-  setPassword(pw: string | null): void {
+  private static randomPassword(): string {
+    const a = new Uint8Array(24);
+    crypto.getRandomValues(a);
+    return [...a].map((b) => "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 57]).join("");
+  }
+
+  getProtection(): ProtectionInfo {
+    const p = this.protection;
+    const perms = p?.perms ?? { ...ALL_PERMS };
+    return { protected: !!p, hasUserPassword: !!p && p.user !== "", perms, restricted: !Object.values(perms).every(Boolean), canChange: this.canChangeProtection };
+  }
+
+  /**
+   * Kaydederken uygulanacak korumayı ayarlar; null korumayı kaldırır. Geri al listesine girmez.
+   * İzin kısıtlı bir belgenin kısıtları, sahip parolası olmadan değiştirilemez/kaldırılamaz (izinler aşılmaz).
+   */
+  setProtection(req: ProtectionRequest | null): void {
     this.d();
-    if (pw !== null && (pw === "" || /[,=]/.test(pw))) throw new EngineError("INVALID", "Parola boş olamaz ve virgül (,) ile eşittir (=) içeremez.");
-    this.protection = pw;
+    if (!this.canChangeProtection) throw new EngineError("READONLY", "Bu belgenin izinleri sahip parolası olmadan değiştirilemez. Dosyayı sahip parolasıyla açın.");
+    if (req) {
+      const bad = (s: string) => /[,=]/.test(s);
+      if (bad(req.userPassword) || bad(req.ownerPassword)) throw new EngineError("INVALID", "Parola virgül (,) ve eşittir (=) içeremez.");
+      const restricted = !Object.values(req.perms).every(Boolean);
+      if (!req.userPassword && !restricted) throw new EngineError("INVALID", "Açma parolası veya en az bir izin kısıtı gerekir.");
+      if (restricted && !req.ownerPassword) throw new EngineError("INVALID", "İzinleri kısıtlamak için sahip parolası gerekir.");
+      this.protection = { user: req.userPassword, owner: req.ownerPassword || req.userPassword, perms: { ...req.perms } };
+      this.canChangeProtection = true;
+    } else this.protection = null;
     this._dirty = true;
+  }
+
+  /** Eski arayüz: tek parola (açma + sahip), kısıtsız. */
+  setPassword(pw: string | null): void {
+    this.setProtection(pw === null ? null : { userPassword: pw, ownerPassword: pw, perms: { ...ALL_PERMS } });
   }
 
   // ---------- geri al / yinele ----------
@@ -1308,8 +1363,19 @@ export class PdfEngine {
     return changed;
   }
 
-  private static serialize(doc: mupdf.PDFDocument, protection: string | null): Uint8Array {
-    const enc = protection === null ? "" : `,encrypt=aes-256,user-password=${protection},owner-password=${protection}`;
+  /** PDF /P değeri: seçilen izinler + zorunlu/ayrılmış bitler (erişilebilirlik ve sayfa birleştirme hep açık). */
+  private static permBits(p: PermSet): number {
+    let v = 0xfffff0c0 | 512 | 1024;
+    if (p.print) v |= 4 | 2048;
+    if (p.edit) v |= 8;
+    if (p.copy) v |= 16;
+    if (p.annotate) v |= 32;
+    if (p.fillForms) v |= 256;
+    return v | 0;
+  }
+
+  private static serialize(doc: mupdf.PDFDocument, protection: { user: string; owner: string; perms: PermSet } | null): Uint8Array {
+    const enc = protection === null ? "" : `,encrypt=aes-256,user-password=${protection.user},owner-password=${protection.owner},permissions=${PdfEngine.permBits(protection.perms)}`;
     return doc.saveToBuffer("garbage=4,compress" + enc).asUint8Array().slice();
   }
 

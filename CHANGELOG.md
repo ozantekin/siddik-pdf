@@ -25,6 +25,9 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 - Üst ve alt bilgi: sol/orta/sağ alanlar; {sayfa} {toplam} {tarih} {dosyaadı} değişkenleri; ilk sayfayı atlama ve başlangıç numarası.
 - Eklenen filigran ve üst/alt bilgiyi sonradan kaldırma (yalnızca Sıddık PDF'in eklediği; geri alınabilir). Adobe'de katman olarak görünür.
 - Filigran ve üst/alt bilgi ayarları hatırlanır.
+- Parola: açma parolası ve sahip parolası ayrı ayrı; izinler (yazdırma, kopyalama, düzenleme, not/işaretleme, form doldurma) tek tek kapatılabilir (AES-256).
+- İzin kısıtlı bir belge sahip parolası olmadan açıldığında koruma değiştirilemez/kaldırılamaz (izinler aşılmaz); sahip parolasıyla açılırsa değiştirilir veya kaldırılır.
+- Kısıtlı belge yeniden kaydedilince kısıtları sürer; "Parola" düğmesi salt okunur belgelerde de bilgi verir.
 - Araç çubuğundaki "Vurgula" düğmesi "İşaretle" oldu.
 
 ### Düzeltildi

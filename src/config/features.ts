@@ -12,7 +12,7 @@ export const FEATURES = {
   /** Modül 4: görsel filigran, üst/alt bilgi, kaldırma. (Henüz yapılmadı.) */
   headerFooterV2: true,
   /** Modül 5: izinler, sahip parolası. (Henüz yapılmadı.) */
-  passwordV2: false,
+  passwordV2: true,
   /** Modül 6: yeni seviye adları, yinelenenleri birleştirme. (Henüz yapılmadı.) */
   compressV2: false,
   /** Modül 7b: taranmış metni düzenleme (deneysel). */
