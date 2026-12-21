@@ -5,6 +5,8 @@ src-tauri/gen
 tests/out
 .DS_Store
 tests/private
+tests/private-fixtures/
+SiddikPDF-Sorun-*.zip
 public/ocr
 public/THIRD_PARTY_NOTICES.txt
 # İmza anahtarları — ASLA repoya girmemeli

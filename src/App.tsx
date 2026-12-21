@@ -24,7 +24,7 @@ import { blockBrowserZoom, watchPixelRatio } from "./features/viewer/pinch";
 import { UpdateBanner } from "./features/about/UpdateBanner";
 import { startUpdater } from "./updater";
 import { logWarn } from "./diagnostics/logger";
-import { AboutDialog, SettingsDialog } from "./features/about/AboutDialog";
+import { AboutDialog, SettingsDialog, appVersion, isPre } from "./features/about/AboutDialog";
 import { ReportDialog, CrashBanner } from "./features/report/ReportDialog";
 import { onEngineCrash } from "./engine-instance";
 import { installNativeBridge } from "./native-bridge";
@@ -61,6 +61,8 @@ export default function App() {
   const s = useStore();
   const { set } = s;
 
+  const [pre, setPre] = useState(false);
+  useEffect(() => { void appVersion().then((v) => setPre(isPre(v))).catch(() => {}); }, []);
   useEffect(() => { if (!tourSeen()) set({ tourOpen: true }); }, [set]);
 
   useEffect(() => {
@@ -148,7 +150,7 @@ export default function App() {
       <UpdateBanner />
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
-          <strong>{t("app")}</strong>
+          <strong>{t("app")}</strong>{pre && <span className="betabadge" data-testid="beta-badge" title="Bu bir test sürümüdür">TEST</span>}
           <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], ["PDF'leri Birleştir…", "", () => set({ mergeDialog: true })], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />

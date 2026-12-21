@@ -41,3 +41,10 @@ describe("örnek düzenleme akışı günlüğü", () => {
     expect(formatLine("bilgi", "x", { a: 1 })).toMatch(/^\d{4}-\d\d-\d\dT.* bilgi x a=1$/);
   });
 });
+
+describe("sorun notu sızıntı güvencesi", () => {
+  it("kullanıcının notuna yapıştırdığı tam yollar temizlenir", () => {
+    const t = scrub("Dosya C:\\Users\\sıddık\\Masaüstü\\gizli maaş.pdf açılmadı, /Users/ali/Belgeler/x.pdf de", 4000);
+    expect(t).not.toMatch(/Users|Masaüstü|Belgeler/);
+  });
+});

@@ -11,6 +11,10 @@ async function appVersion(): Promise<string> {
   if (!isTauri()) return "geliştirme";
   return (await import("@tauri-apps/api/app")).getVersion();
 }
+/** Ön sürüm (beta): 1.2.0-beta.1 gibi. */
+export const isPre = (v: string) => /-/.test(v);
+export { appVersion };
+
 export async function openExternal(url: string): Promise<void> {
   if (isTauri()) await (await import("@tauri-apps/api/core")).invoke("open_url", { url });
   else window.open(url, "_blank", "noopener");
@@ -43,7 +47,7 @@ export function AboutDialog() {
           <div style={{ textAlign: "center" }}>
             <img src="/favicon.svg" alt="" width={64} height={64} />
             <h2 style={{ margin: "8px 0 0" }}>Sıddık PDF</h2>
-            <p data-testid="about-version">Sürüm {ver}</p>
+            <p data-testid="about-version">Sürüm {ver}{isPre(ver) && <span data-testid="about-beta"> · Test sürümü</span>}</p>
             <p>PDF'deki yazıları düzenleyen, ücretsiz ve çevrimdışı çalışan program.</p>
             <p><small>Bu program ücretsiz ve açık kaynaklıdır (AGPL-3.0).<br /><a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openExternal(REPO_URL); }}>{REPO_URL.replace("https://", "")}</a></small></p>
             <div className="dfoot" style={{ justifyContent: "center" }}>

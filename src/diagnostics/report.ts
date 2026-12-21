@@ -1,3 +1,4 @@
+import { scrub } from "./scrub";
 import { engine } from "../engine-instance";
 import { isTauri } from "../platform/platform";
 import { useStore } from "../store";
@@ -27,7 +28,7 @@ export async function buildReport(opts: { what: string; happened: string; includ
     `ekran: ${window.screen.width}x${window.screen.height} @${window.devicePixelRatio}x`,
     `belge açık: ${st.fileName ? "evet" : "hayır"}; mod: ${st.mode}; kaydedilmemiş: ${st.dirty ? "evet" : "hayır"}`,
   ].join("\n") + "\n";
-  const notes = `NE YAPMAYA ÇALIŞIYORDUNUZ?\n${opts.what.trim()}\n\nNE OLDU?\n${opts.happened.trim()}\n\nPDF eklendi: ${pdfTmp ? "evet" : "hayır"}\n`;
+  const notes = `NE YAPMAYA ÇALIŞIYORDUNUZ?\n${scrub(opts.what.trim(), 4000)}\n\nNE OLDU?\n${scrub(opts.happened.trim(), 4000)}\n\nPDF eklendi: ${pdfTmp ? "evet" : "hayır"}\n`;
   return invoke<string>("create_report", { stamp, notes, info, pdfTmp });
 }
 

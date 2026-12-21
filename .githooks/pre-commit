@@ -1,0 +1,3 @@
+#!/bin/sh
+# Gerçek kullanıcı belgeleri ve sorun paketleri commit'e girmesin.
+node scripts/private-guard.mjs --staged
