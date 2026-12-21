@@ -5,6 +5,12 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.2.1] - 2026-12-21
+
+### Değişti
+- Programın adı "Sıddık PDF" yerine **Tekin PDF** oldu (pencere başlığı, indirme dosyaları, belgeler). Belgeleriniz, imzalarınız ve ayarlarınız aynen korunur.
+- Eski sürümlerle eklenmiş filigran ve üst/alt bilgi katmanları yeni sürümde de tanınır ve kaldırılabilir.
+
 ## [1.2.0] - 2026-12-21
 
 ### Eklendi
