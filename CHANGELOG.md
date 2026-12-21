@@ -5,6 +5,9 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Düzeltildi
+- Yumuşak kenarlı (saydam) görseller, örneğin logolar, taşınınca/öne-arkaya alınınca arkasında gri dikdörtgen oluşuyordu. Görsel artık belgedeki orijinal haliyle (maskesiyle) yeniden yerleştiriliyor.
+
 ## [1.1.2] - 2026-12-21
 ### Düzeltildi
 - Tablo satırları artık hücre hücre düzenlenir: önceden bir satırdaki tüm hücreler tek metin kutusunda alt alta (0, 9, 36 …) geliyor ve düzenleme tabloyu bozuyordu.

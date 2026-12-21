@@ -526,12 +526,56 @@ export class PdfEngine {
   }
 
   // ---------- görseller ----------
-  private walkImages(pageIndex: number): { img: mupdf.Image; bbox: Rect; ctm: Matrix6 }[] {
-    const out: { img: mupdf.Image; bbox: Rect; ctm: Matrix6 }[] = [];
+  private walkImages(pageIndex: number): { img: mupdf.Image; bbox: Rect; ctm: Matrix6; ref?: mupdf.PDFObject }[] {
+    const out: { img: mupdf.Image; bbox: Rect; ctm: Matrix6; ref?: mupdf.PDFObject }[] = [];
     this.page(pageIndex).toStructuredText("preserve-images").walk({
       onImageBlock: (bbox, transform, image) => out.push({ img: image, bbox: [...bbox] as Rect, ctm: [...transform] as Matrix6 }),
     });
+    // Orijinal görsel nesnesi (yumuşak maske/JPEG verisi dahil) taşırken aynen yeniden kullanılır.
+    const cands = this.imageXObjects(pageIndex);
+    for (const o of out) o.ref = this.matchImageRef(cands, o.img);
     return out;
+  }
+
+  private imageXObjects(pageIndex: number): { ref: mupdf.PDFObject; w: number; h: number }[] {
+    const res: { ref: mupdf.PDFObject; w: number; h: number }[] = [];
+    try {
+      const xo = this.page(pageIndex).getObject().get("Resources").get("XObject");
+      if (!xo || xo.isNull()) return res;
+      xo.forEach((v: mupdf.PDFObject) => {
+        const o = v.resolve();
+        if (o.get("Subtype").isName() && o.get("Subtype").asName() === "Image") res.push({ ref: v, w: o.get("Width").asNumber(), h: o.get("Height").asNumber() });
+      });
+    } catch {
+      /* kaynak yok */
+    }
+    return res;
+  }
+
+  /** Aynı boyutlu adaylar arasından, çözülmüş pikselleri örtüşen nesneyi bulur. */
+  private matchImageRef(cands: { ref: mupdf.PDFObject; w: number; h: number }[], img: mupdf.Image): mupdf.PDFObject | undefined {
+    const w = img.getWidth(), h = img.getHeight();
+    const same = cands.filter((c) => c.w === w && c.h === h);
+    if (!same.length) return undefined;
+    if (same.length === 1) return same[0].ref;
+    try {
+      const sample = (im: mupdf.Image) => {
+        const px = im.toPixmap();
+        const d = px.getPixels();
+        const out: number[] = [];
+        for (let i = 0; i < d.length; i += 997) out.push(d[i]);
+        px.destroy();
+        return out;
+      };
+      const a = sample(img);
+      for (const c of same) {
+        const b = sample(this.d().loadImage(c.ref));
+        if (a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 2)) return c.ref;
+      }
+    } catch {
+      /* eşleşme bulunamadı */
+    }
+    return undefined;
   }
 
   getImages(pageIndex: number): ImageObj[] {
@@ -556,7 +600,7 @@ export class PdfEngine {
     const same = (a: Matrix6, b: Matrix6) => a.every((v, i) => Math.abs(v - b[i]) < 0.01);
     for (const b of before) {
       if (same(b.ctm, target.ctm)) continue; // hedefin kendisi
-      if (!after.some((a) => same(a.ctm, b.ctm))) this.placeImage(pageIndex, b.img, b.ctm);
+      if (!after.some((a) => same(a.ctm, b.ctm))) this.placeImage(pageIndex, b.img, b.ctm, false, b.ref);
     }
   }
 
@@ -571,10 +615,10 @@ export class PdfEngine {
    * Görseli yerleştirir. `ctm`, MuPDF stext'in görsel dönüşümü gibidir: görsel uzayı SOL ÜSTTEN başlar
    * (dik duran görsel = [w,0,0,+h,x,yÜst]). PDF'in alt-sol birim karesine çevrilir.
    */
-  private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6, back = false): void {
+  private placeImage(pageIndex: number, img: mupdf.Image, ctm: Matrix6, back = false, srcRef?: mupdf.PDFObject): void {
     const doc = this.d();
     const page = this.page(pageIndex);
-    const ref = doc.addImage(img);
+    const ref = srcRef ?? doc.addImage(img);
     const m = mupdf.Matrix.concat(mupdf.Matrix.concat([1, 0, 0, -1, 0, 1], ctm), mupdf.Matrix.invert(page.getTransform()));
     const name = `FSi${doc.countObjects()}`;
     const pageObj = page.getObject();
@@ -613,7 +657,7 @@ export class PdfEngine {
     if (!found) return null;
     this.beforeMutation();
     this.removeImageOnly(pageIndex, found);
-    this.placeImage(pageIndex, found.img, found.ctm, where === "back");
+    this.placeImage(pageIndex, found.img, found.ctm, where === "back", found.ref);
     const all = this.getImages(pageIndex);
     return (where === "back" ? all[0] : all[all.length - 1]) ?? null;
   }
@@ -645,7 +689,7 @@ export class PdfEngine {
     if (!found) return null;
     this.beforeMutation();
     this.removeImageOnly(pageIndex, found);
-    this.placeImage(pageIndex, found.img, mupdf.Matrix.concat(found.ctm, m) as Matrix6);
+    this.placeImage(pageIndex, found.img, mupdf.Matrix.concat(found.ctm, m) as Matrix6, false, found.ref);
     const all = this.getImages(pageIndex);
     return all[all.length - 1] ?? null;
   }
