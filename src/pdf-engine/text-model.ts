@@ -89,7 +89,27 @@ export interface WatermarkOptions {
   color: RGB;
   opacity: number; // 0..1
   angle: number; // derece, saat yönünün tersi
+  layer?: StampLayer; // varsayılan: front
 }
+export type StampLayer = "front" | "back";
+export interface ImageWatermarkOptions {
+  scale: number; // sayfa genişliğinin oranı (0.05..1)
+  opacity: number; // 0..1
+  angle: number;
+  layer: StampLayer;
+}
+export interface HeaderFooterOptions {
+  header: [string, string, string]; // sol, orta, sağ
+  footer: [string, string, string];
+  size: number;
+  color: RGB;
+  start: number; // {sayfa} ilk numarası
+  skipFirst: boolean;
+  fileName: string; // {dosyaadı}
+  date: string; // {tarih}
+}
+export type StampKind = "wm" | "hf";
+export interface StampCounts { wm: number; hf: number } // eklenen sayfa sayısı
 export type NumberPosition = "bottom-center" | "bottom-right" | "bottom-left" | "top-center" | "top-right" | "top-left";
 export interface PageNumberOptions {
   format: string; // {n} sayfa no, {N} toplam

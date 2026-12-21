@@ -21,6 +21,10 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 - Form: "Formu temizle" ve "Formu düzleştir" (ikisi de onay ister, geri alınabilir).
 - Form: alanı olmayan düz formlara ✓ ve ✗ işareti koyma.
 - Form: imza alanları yalnızca görüntülenir (bilgi notuyla); XFA biçimli formlar uyarıyla salt okunur açılır.
+- Filigran: görsel (logo vb.) filigran, saydamlık/açı/boyut, "metnin önünde/arkasında" seçimi.
+- Üst ve alt bilgi: sol/orta/sağ alanlar; {sayfa} {toplam} {tarih} {dosyaadı} değişkenleri; ilk sayfayı atlama ve başlangıç numarası.
+- Eklenen filigran ve üst/alt bilgiyi sonradan kaldırma (yalnızca Sıddık PDF'in eklediği; geri alınabilir). Adobe'de katman olarak görünür.
+- Filigran ve üst/alt bilgi ayarları hatırlanır.
 - Araç çubuğundaki "Vurgula" düğmesi "İşaretle" oldu.
 
 ### Düzeltildi

@@ -10,7 +10,7 @@ export const FEATURES = {
   /** Modül 3: formu temizle/düzleştir, ✓/✗ damgaları. (Henüz yapılmadı.) */
   formsV2: true,
   /** Modül 4: görsel filigran, üst/alt bilgi, kaldırma. (Henüz yapılmadı.) */
-  headerFooterV2: false,
+  headerFooterV2: true,
   /** Modül 5: izinler, sahip parolası. (Henüz yapılmadı.) */
   passwordV2: false,
   /** Modül 6: yeni seviye adları, yinelenenleri birleştirme. (Henüz yapılmadı.) */

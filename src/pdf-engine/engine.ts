@@ -1,6 +1,6 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
-import type { FormInfo, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
+import type { FormInfo, ImageWatermarkOptions, HeaderFooterOptions, StampKind, StampCounts, StampLayer, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
@@ -1332,7 +1332,7 @@ export class PdfEngine {
 
   // ---------- filigran ve sayfa numarası ----------
   /** Sayfaya (görüntü uzayında, y aşağı) döndürülebilir, saydam metin damgası ekler. */
-  private async stamp(pageIndex: number, text: string, o: { size: number; color: [number, number, number]; opacity: number; angle: number; x: number; y: number; anchor: "l" | "c" | "r" | "mid"; bold?: boolean }): Promise<void> {
+  private async stamp(pageIndex: number, text: string, o: { size: number; color: [number, number, number]; opacity: number; angle: number; x: number; y: number; anchor: "l" | "c" | "r" | "mid"; bold?: boolean; kind?: StampKind; layer?: StampLayer }): Promise<void> {
     const doc = this.d();
     const page = this.page(pageIndex);
     const { font, ref } = await this.getFont("sans", !!o.bold, false);
@@ -1362,14 +1362,207 @@ export class PdfEngine {
     const hex = [...text].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
     const [r, gg, b] = o.color;
     const ops = `q /GSt${id} gs ${r} ${gg} ${b} rg BT /FSt${id} ${o.size} Tf ${tm} Tm <${hex}> Tj ET Q`;
-    const stream = doc.addStream(ops, {});
+    this.appendStamp(page, ops, o.kind ?? "hf", o.layer ?? "front");
+  }
+
+  private static readonly OCG_NAMES: Record<StampKind, string> = { wm: "Sıddık Filigran", hf: "Sıddık Üst/Alt Bilgi" };
+
+  /** Belgede (yoksa oluşturarak) damga türüne ait isteğe bağlı içerik grubunu döndürür: Acrobat'ta katman olarak açılıp kapanır. */
+  private ocgFor(kind: StampKind): mupdf.PDFObject {
+    const doc = this.d();
+    const root = doc.getTrailer().get("Root");
+    let ocp = root.get("OCProperties");
+    if (ocp.isNull()) { ocp = doc.newDictionary(); root.put("OCProperties", ocp); }
+    let list = ocp.get("OCGs");
+    if (list.isNull()) { list = doc.newArray(); ocp.put("OCGs", list); }
+    const name = PdfEngine.OCG_NAMES[kind];
+    for (let i = 0; i < list.length; i++) {
+      const g = list.get(i);
+      if (g.get("Name").isString() && g.get("Name").asString() === name) return g;
+    }
+    const g = doc.newDictionary();
+    g.put("Type", doc.newName("OCG"));
+    g.put("Name", doc.newString(name));
+    const ref = doc.addObject(g);
+    list.push(ref);
+    let d = ocp.get("D");
+    if (d.isNull()) { d = doc.newDictionary(); ocp.put("D", d); }
+    return ref;
+  }
+
+  /** Sayfanın kaynak sözlüğü (kalıtımlıysa ata sayfadan kopyalanır, böylece özgün içerik bozulmaz). */
+  private ownResources(page: mupdf.PDFPage): mupdf.PDFObject {
+    const doc = this.d();
+    const pageObj = page.getObject();
+    let res = pageObj.get("Resources");
+    if (res.isNull()) {
+      let p = pageObj.get("Parent");
+      while (!p.isNull() && p.get("Resources").isNull()) p = p.get("Parent");
+      res = doc.newDictionary();
+      if (!p.isNull()) {
+        const inh = p.get("Resources");
+        inh.forEach((v: mupdf.PDFObject, k: string | number) => res.put(String(k), v));
+      }
+      pageObj.put("Resources", res);
+    }
+    return res;
+  }
+
+  /**
+   * Damga içeriğini sayfaya ekler. Her damga akışı kaldırılabilsin diye gizli bir işaret satırı taşır ve
+   * isteğe bağlı içerik grubuna bağlanır. `back`: özgün içeriğin altına (önüne eklenir).
+   */
+  private appendStamp(page: mupdf.PDFPage, ops: string, kind: StampKind, layer: StampLayer): void {
+    const doc = this.d();
+    const pageObj = page.getObject();
+    const res = this.ownResources(page);
+    let props = res.get("Properties");
+    if (props.isNull()) { props = doc.newDictionary(); res.put("Properties", props); }
+    const ocName = kind === "wm" ? "SidWM" : "SidHF";
+    props.put(ocName, this.ocgFor(kind));
+    const body = `%SIDDIK:${kind}\n/OC /${ocName} BDC\n${ops}\nEMC\n`;
+    const stream = doc.addStream(body, {});
     const contents = pageObj.get("Contents");
-    if (contents.isArray()) contents.push(stream);
-    else {
-      const arr = doc.newArray();
-      if (!contents.isNull()) arr.push(contents);
+    const arr = doc.newArray();
+    const own = !contents.isNull();
+    if (layer === "back") {
+      // özgün içerik başka bir graf durumu bırakabilir; arkaya koyarken kendi q/Q'imiz yeterli
       arr.push(stream);
-      pageObj.put("Contents", arr);
+      if (own) { if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i)); else arr.push(contents); }
+    } else {
+      if (own) { if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i)); else arr.push(contents); }
+      arr.push(stream);
+    }
+    pageObj.put("Contents", arr);
+  }
+
+  /** Bu motorun eklediği damga akışlarını sayar (sayfa sayısı olarak). */
+  countStamps(): StampCounts {
+    const out: StampCounts = { wm: 0, hf: 0 };
+    for (let i = 0; i < this.pageCount(); i++) {
+      const c = this.page(i).getObject().get("Contents");
+      if (!c.isArray()) continue;
+      const seen = new Set<StampKind>();
+      for (let j = 0; j < c.length; j++) {
+        const k = PdfEngine.stampKindOf(c.get(j));
+        if (k) seen.add(k);
+      }
+      for (const k of seen) out[k]++;
+    }
+    return out;
+  }
+
+  private static stampKindOf(s: mupdf.PDFObject): StampKind | null {
+    try {
+      if (!s.isStream()) return null;
+      const head = s.readStream().asString().slice(0, 16);
+      const m = /^%SIDDIK:(wm|hf)/.exec(head);
+      return m ? (m[1] as StampKind) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Filigranı / üst-alt bilgiyi / ikisini de kaldırır. Dönüş: temizlenen akış sayısı. Geri alınabilir. */
+  removeStamps(kind: StampKind | "all"): number {
+    this.beforeMutation();
+    const doc = this.d();
+    let n = 0;
+    for (let i = 0; i < this.pageCount(); i++) {
+      const pageObj = this.page(i).getObject();
+      const c = pageObj.get("Contents");
+      if (!c.isArray()) continue;
+      const keep = doc.newArray();
+      let removed = 0;
+      for (let j = 0; j < c.length; j++) {
+        const item = c.get(j);
+        const k = PdfEngine.stampKindOf(item);
+        if (k && (kind === "all" || k === kind)) removed++;
+        else keep.push(item);
+      }
+      if (removed) { pageObj.put("Contents", keep); n += removed; }
+    }
+    if (!n) { this.undo(); this.redoStack.pop(); }
+    return n;
+  }
+
+  /** Görsel (PNG/JPG) filigran: ortalanır, saydam, döndürülebilir. */
+  addImageWatermark(pages: number[], data: Uint8Array, o: ImageWatermarkOptions): void {
+    if (!pages.length) return;
+    let img: mupdf.Image;
+    try {
+      img = new mupdf.Image(data);
+    } catch {
+      throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
+    }
+    this.beforeMutation();
+    try {
+      const doc = this.d();
+      const ref = doc.addImage(img);
+      const th = (o.angle * Math.PI) / 180;
+      const c = Math.cos(th), s = Math.sin(th);
+      for (const p of pages) {
+        const page = this.page(p);
+        const [x0, y0, x1, y1] = page.getBounds();
+        const w = (x1 - x0) * Math.min(1, Math.max(0.05, o.scale));
+        const h = (w * img.getHeight()) / img.getWidth();
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const m: [number, number, number, number, number, number] = [w * c, -w * s, -h * s, -h * c, cx - 0.5 * w * c + 0.5 * h * s, cy + 0.5 * w * s + 0.5 * h * c];
+        const tm = mupdf.Matrix.concat(m, mupdf.Matrix.invert(page.getTransform())).map((n) => +n.toFixed(4)).join(" ");
+        const id = doc.countObjects();
+        const res = this.ownResources(page);
+        let xo = res.get("XObject");
+        if (xo.isNull()) { xo = doc.newDictionary(); res.put("XObject", xo); }
+        xo.put(`ImSt${id}`, ref);
+        let gs = res.get("ExtGState");
+        if (gs.isNull()) { gs = doc.newDictionary(); res.put("ExtGState", gs); }
+        const g = doc.newDictionary();
+        g.put("ca", doc.newReal(o.opacity));
+        g.put("CA", doc.newReal(o.opacity));
+        gs.put(`GSt${id}`, g);
+        this.appendStamp(page, `q /GSt${id} gs ${tm} cm /ImSt${id} Do Q`, "wm", o.layer);
+      }
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
+  }
+
+  /** {sayfa} {toplam} {tarih} {dosyaadı} değişkenlerini çözer ({n}/{N} eski adlar da geçerlidir). */
+  static expandVars(t: string, v: { page: number; total: number; date: string; fileName: string }): string {
+    return t
+      .replaceAll("{sayfa}", String(v.page)).replaceAll("{n}", String(v.page))
+      .replaceAll("{toplam}", String(v.total)).replaceAll("{N}", String(v.total))
+      .replaceAll("{tarih}", v.date).replaceAll("{dosyaadı}", v.fileName).replaceAll("{dosyaadi}", v.fileName);
+  }
+
+  /** Üst ve alt bilgi (her biri sol/orta/sağ). Boş alanlar atlanır. */
+  async addHeaderFooter(pages: number[], o: HeaderFooterOptions): Promise<void> {
+    const any = [...o.header, ...o.footer].some((t) => t.trim());
+    if (!pages.length || !any) return;
+    this.beforeMutation();
+    try {
+      const total = this.pageCount();
+      const lastNo = total + o.start - 1;
+      const m = 28;
+      for (const p of pages) {
+        if (o.skipFirst && p === 0) continue;
+        const [x0, y0, x1, y1] = this.page(p).getBounds();
+        const vars = { page: p + o.start, total: lastNo, date: o.date, fileName: o.fileName };
+        for (const [row, arr] of [["top", o.header], ["bottom", o.footer]] as const)
+          for (let k = 0; k < 3; k++) {
+            const raw = arr[k];
+            if (!raw.trim()) continue;
+            const x = k === 0 ? x0 + m : k === 2 ? x1 - m : (x0 + x1) / 2;
+            const y = row === "top" ? y0 + m : y1 - m;
+            await this.stamp(p, PdfEngine.expandVars(raw, vars), { size: o.size, color: o.color, opacity: 1, angle: 0, x, y, anchor: k === 0 ? "l" : k === 2 ? "r" : "c", kind: "hf" });
+          }
+      }
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
     }
   }
 
@@ -1379,7 +1572,7 @@ export class PdfEngine {
     try {
       for (const p of pages) {
         const [x0, y0, x1, y1] = this.page(p).getBounds();
-        await this.stamp(p, o.text, { size: o.size, color: o.color, opacity: o.opacity, angle: o.angle, x: (x0 + x1) / 2, y: (y0 + y1) / 2, anchor: "mid", bold: true });
+        await this.stamp(p, o.text, { size: o.size, color: o.color, opacity: o.opacity, angle: o.angle, x: (x0 + x1) / 2, y: (y0 + y1) / 2, anchor: "mid", bold: true, kind: "wm", layer: o.layer });
       }
     } catch (e) {
       this.undo();
