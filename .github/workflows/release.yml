@@ -68,7 +68,7 @@ jobs:
           cp "$SRC" "out/TekinPDF-Windows.exe"
           cp "$SRC.sig" "out/TekinPDF-$V-Windows.exe.sig"
           ls -la out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: windows, path: out/* }
 
   mac:
@@ -109,7 +109,7 @@ jobs:
           lipo -archs "$APP/Contents/MacOS/app"
           hdiutil detach /tmp/dmg
           ls -la out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: mac, path: out/* }
 
   publish:
