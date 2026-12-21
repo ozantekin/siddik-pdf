@@ -18,7 +18,7 @@ export type UpdateUi =
 
 const set = (ui: UpdateUi) => useStore.setState({ update: ui });
 const invoke = async <T,>(cmd: string, args?: Record<string, unknown>): Promise<T> => (await import("@tauri-apps/api/core")).invoke<T>(cmd, args);
-export const releaseUrl = (v: string) => `https://github.com/ozantekin/siddik-pdf/releases/tag/v${v}`;
+export const releaseUrl = (v: string) => `https://github.com/ozantekin/tekin-pdf/releases/tag/v${v}`;
 
 let busy = false;
 const notice = (text: string, kind: "info" | "warn" | "error" = "info") => useStore.setState({ notice: { kind, text } });
@@ -36,7 +36,7 @@ export async function checkNow(manual: boolean): Promise<void> {
     saveMemory({ lastCheck: Date.now() });
     if (!info) {
       logInfo("guncelleme_denetimi", { sonuc: "guncel" });
-      if (manual) notice("Sıddık PDF güncel.");
+      if (manual) notice("Tekin PDF güncel.");
       return;
     }
     logInfo("guncelleme_denetimi", { sonuc: "yeni_surum", surum: info.version });

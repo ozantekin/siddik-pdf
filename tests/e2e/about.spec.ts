@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("Yardım → Hakkında; lisanslar görünür; Ayarlar'da otomatik denetim kutusu kalıcı", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Yardım" }).click();
-  await page.getByRole("button", { name: /Sıddık PDF Hakkında/ }).click();
+  await page.getByRole("button", { name: /Tekin PDF Hakkında/ }).click();
   const dlg = page.getByRole("dialog", { name: "Hakkında" });
   await expect(dlg).toContainText("AGPL-3.0");
   await expect(dlg).toContainText("Güncellemeleri Denetle");

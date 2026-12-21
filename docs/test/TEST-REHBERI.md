@@ -1,12 +1,12 @@
-# Sıddık PDF — Deneme Rehberi
+# Tekin PDF — Deneme Rehberi
 
 Merhaba! Bu program, PDF'lerdeki yazıları değiştirmenizi sağlar. Aşağıdaki işleri kendi dosyalarınızla deneyin. Bir şey olmazsa veya yanlış olursa suç sizde değil, programda. Toplam 15–20 dakika.
 
 ## 1. Kurulum
 
-1. Size gönderilen kurulum dosyasına (SiddikPDF…exe) çift tıklayın.
+1. Size gönderilen kurulum dosyasına (TekinPDF…exe) çift tıklayın.
 2. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi" → "Yine de çalıştır".
-3. Kur'a basıp bitirin; masaüstündeki "Sıddık PDF" simgesiyle açın.
+3. Kur'a basıp bitirin; masaüstündeki "Tekin PDF" simgesiyle açın.
 
 ## 2. Görevler
 
@@ -67,5 +67,5 @@ Her görevden sonra ✅ (oldu) ya da ❌ (olmadı) yazın. Takıldığınız yer
 ## 4. Bir sorun olursa
 
 - Bir sorun olursa: Yardım → "Sorun Bildir…" → birkaç kelime yazın → "Paketi Hazırla".
-- Masaüstünde "SiddikPDF-Sorun-…" dosyası oluşur; onu WhatsApp ile bana gönderin.
+- Masaüstünde "TekinPDF-Sorun-…" dosyası oluşur; onu WhatsApp ile bana gönderin.
 - Belgenizi göndermek isteyip istemediğiniz size kalmış; kutuyu siz işaretlersiniz.

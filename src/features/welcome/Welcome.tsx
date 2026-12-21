@@ -21,7 +21,7 @@ export function Welcome() {
   return (
     <div className="empty welcome">
       <FilePlus2 size={48} />
-      <h2>Sıddık PDF</h2>
+      <h2>Tekin PDF</h2>
       <button className="primary big" data-testid="welcome-open" onClick={() => void openDialog()}><FolderOpen size={18} /> PDF Aç</button>
       <p>{t("empty")}</p>
       {notice && <p className={"notice " + notice.kind} role={notice.kind === "error" ? "alert" : "status"}>{notice.text}</p>}

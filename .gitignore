@@ -6,7 +6,7 @@ tests/out
 .DS_Store
 tests/private
 tests/private-fixtures/
-SiddikPDF-Sorun-*.zip
+TekinPDF-Sorun-*.zip
 public/ocr
 public/THIRD_PARTY_NOTICES.txt
 # İmza anahtarları — ASLA repoya girmemeli
@@ -14,3 +14,4 @@ public/THIRD_PARTY_NOTICES.txt
 *.key.pub.bak
 siddik-updater*
 .tauri/
+SiddikPDF-Sorun-*.zip

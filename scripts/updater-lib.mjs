@@ -5,8 +5,8 @@ export const ALLOWED_HOSTS = ["github.com", "objects.githubusercontent.com", "re
 
 export function buildLatest({ version, notes, repo, sigs, now = new Date() }) {
   const base = `https://github.com/${repo}/releases/download/v${version}`;
-  const mac = { signature: sigs.mac.trim(), url: `${base}/SiddikPDF-${version}-Mac.app.tar.gz` };
-  const win = { signature: sigs.windows.trim(), url: `${base}/SiddikPDF-${version}-Windows.exe` };
+  const mac = { signature: sigs.mac.trim(), url: `${base}/TekinPDF-${version}-Mac.app.tar.gz` };
+  const win = { signature: sigs.windows.trim(), url: `${base}/TekinPDF-${version}-Windows.exe` };
   return {
     version,
     notes: String(notes).replace(/\s+\n/g, "\n").trim().slice(0, 1200),

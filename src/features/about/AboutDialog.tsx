@@ -5,7 +5,7 @@ import { isTauri } from "../../platform/platform";
 import { getSettings, saveSettings } from "../../settings";
 import { runCommand } from "../../commands";
 
-export const REPO_URL = "https://github.com/ozantekin/siddik-pdf";
+export const REPO_URL = "https://github.com/ozantekin/tekin-pdf";
 
 async function appVersion(): Promise<string> {
   if (!isTauri()) return "geliştirme";
@@ -37,7 +37,7 @@ export function AboutDialog() {
   return (
     <div className="modal" onClick={close}>
       <div className="dlg" style={{ width: notices ? 640 : 440 }} role="dialog" aria-label="Hakkında" onClick={(e) => e.stopPropagation()}>
-        <div className="dhead"><h3>{notices ? "Açık Kaynak Lisansları" : "Sıddık PDF Hakkında"}</h3><button onClick={close} title="Kapat"><X size={16} /></button></div>
+        <div className="dhead"><h3>{notices ? "Açık Kaynak Lisansları" : "Tekin PDF Hakkında"}</h3><button onClick={close} title="Kapat"><X size={16} /></button></div>
         {notices ? (
           <>
             <pre className="notices" data-testid="notices">{notices}</pre>
@@ -46,7 +46,7 @@ export function AboutDialog() {
         ) : (
           <div style={{ textAlign: "center" }}>
             <img src="/favicon.svg" alt="" width={64} height={64} />
-            <h2 style={{ margin: "8px 0 0" }}>Sıddık PDF</h2>
+            <h2 style={{ margin: "8px 0 0" }}>Tekin PDF</h2>
             <p data-testid="about-version">Sürüm {ver}{isPre(ver) && <span data-testid="about-beta"> · Test sürümü</span>}</p>
             <p>PDF'deki yazıları düzenleyen, ücretsiz ve çevrimdışı çalışan program.</p>
             <p><small>Bu program ücretsiz ve açık kaynaklıdır (AGPL-3.0).<br /><a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openExternal(REPO_URL); }}>{REPO_URL.replace("https://", "")}</a></small></p>

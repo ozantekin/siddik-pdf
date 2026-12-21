@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Siddik PDF",
+  "productName": "Tekin PDF",
   "version": "../package.json",
   "identifier": "app.siddikpdf.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Sıddık PDF",
+        "title": "Tekin PDF",
         "width": 1280,
         "height": 820,
         "resizable": true,
@@ -63,7 +63,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERFNzI2QkMwRUI0RDc1N0MKUldSOGRVM3J3R3R5M2g3di9yazBYREhYSktacFFkdjl4ZDVDMGVoR3hNbEFYdlRQeEFXVWJwQmEK",
       "endpoints": [
-        "https://github.com/ozantekin/siddik-pdf/releases/latest/download/latest.json"
+        "https://github.com/ozantekin/tekin-pdf/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -21,7 +21,7 @@ Hazırlık: içinde yazı olan herhangi bir PDF açın (örneğin bir fatura).
 | 13 | Üstteki süzgeçten "Metin kutusu"nu seçin | Yalnızca metin kutuları kalır | |
 | 14 | Dosyayı **Kaydet**, kapatıp yeniden açın | İşaretlemelerin hepsi duruyor ve düzenlenebiliyor | |
 | 15 | Aynı dosyayı tarayıcıda (Edge/Chrome) veya Adobe Reader'da açın | İşaretlemeler orada da görünüyor | |
-| 16 | Adobe Reader'da başka bir işaretleme ekleyip kaydedin, Sıddık PDF'te açın | O işaretleme de Yorumlar listesinde | |
+| 16 | Adobe Reader'da başka bir işaretleme ekleyip kaydedin, Tekin PDF'te açın | O işaretleme de Yorumlar listesinde | |
 | 17 | **Yorumlar → Kalıcı hale getir**'e basıp onaylayın | İşaretlemeler görünür kalır ama listeden ve seçimden çıkar | |
 | 18 | Ctrl/⌘+Z | İşaretlemeler tekrar düzenlenebilir olur | |
 

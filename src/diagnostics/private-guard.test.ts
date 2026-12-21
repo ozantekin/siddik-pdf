@@ -4,7 +4,7 @@ import { findLeaks } from "../../scripts/private-guard.mjs";
 
 describe("gizlilik koruması", () => {
   it("gerçek belge klasörlerini, sorun paketlerini ve Overall.pdf'i yakalar", () => {
-    const bad = findLeaks(["tests/private/Overall.pdf", "tests/private-fixtures/B-001/x.pdf", "a/SiddikPDF-Sorun-20261221-1200.zip", "Overall.pdf", "tests\\private\\extra\\cks.pdf"]);
+    const bad = findLeaks(["tests/private/Overall.pdf", "tests/private-fixtures/B-001/x.pdf", "a/TekinPDF-Sorun-20261221-1200.zip", "Overall.pdf", "tests\\private\\extra\\cks.pdf"]);
     expect(bad).toHaveLength(5);
   });
   it("normal dosyalara dokunmaz", () => {

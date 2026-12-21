@@ -22,7 +22,7 @@ fn item(app: &AppHandle, id: &str, text: &str, accel: Option<&str>) -> tauri::Re
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
-  let name = "Sıddık PDF";
+  let name = "Tekin PDF";
   let open = item(app, "open", "Aç…", Some("CmdOrCtrl+O"))?;
   let save = item(app, "save", "Kaydet", Some("CmdOrCtrl+S"))?;
   let save_as = item(app, "saveAs", "Farklı Kaydet…", Some("CmdOrCtrl+Shift+S"))?;

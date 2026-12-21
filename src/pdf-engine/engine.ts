@@ -1635,7 +1635,7 @@ export class PdfEngine {
     this.appendStamp(page, ops, o.kind ?? "hf", o.layer ?? "front");
   }
 
-  private static readonly OCG_NAMES: Record<StampKind, string> = { wm: "Sıddık Filigran", hf: "Sıddık Üst/Alt Bilgi" };
+  private static readonly OCG_NAMES: Record<StampKind, string> = { wm: "Tekin Filigran", hf: "Tekin Üst/Alt Bilgi" };
 
   /** Belgede (yoksa oluşturarak) damga türüne ait isteğe bağlı içerik grubunu döndürür: Acrobat'ta katman olarak açılıp kapanır. */
   private ocgFor(kind: StampKind): mupdf.PDFObject {
@@ -1648,7 +1648,7 @@ export class PdfEngine {
     const name = PdfEngine.OCG_NAMES[kind];
     for (let i = 0; i < list.length; i++) {
       const g = list.get(i);
-      if (g.get("Name").isString() && g.get("Name").asString() === name) return g;
+      if (g.get("Name").isString() && [name, name.replace("Tekin", "Sıddık")].includes(g.get("Name").asString())) return g; // eski belgelerdeki ad da tanınır
     }
     const g = doc.newDictionary();
     g.put("Type", doc.newName("OCG"));

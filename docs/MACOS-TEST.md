@@ -3,20 +3,20 @@
 Otomatik testlerin (birim, Playwright WebKit, CI) kapsamadığı, gerçek bir Mac'te yapılacak kontrol listesi.
 Her maddeye ✅/❌ ve not yazın. Mümkünse hem Apple Silicon hem Intel (veya Rosetta ile) deneyin.
 
-Ortam: macOS sürümü ______  Mac: ______  Dosya: `Sıddık PDF_<sürüm>_universal.dmg`
+Ortam: macOS sürümü ______  Mac: ______  Dosya: `Tekin PDF_<sürüm>_universal.dmg`
 
 ## Kurulum
 - [ ] dmg açılır, Applications kısayolu görünür, sürükleyerek kurulur
 - [ ] KURULUM-MAC.md adımlarıyla (Yine de Aç / sağ tık→Aç / `xattr`) ilk açılış yapılır
-- [ ] `lipo -archs "/Applications/Sıddık PDF.app/Contents/MacOS/app"` → `x86_64 arm64`
-- [ ] Menü çubuğunda uygulama adı "Sıddık PDF"; Dock simgesi yuvarlatılmış kare, bulanık değil
+- [ ] `lipo -archs "/Applications/Tekin PDF.app/Contents/MacOS/app"` → `x86_64 arm64`
+- [ ] Menü çubuğunda uygulama adı "Tekin PDF"; Dock simgesi yuvarlatılmış kare, bulanık değil
 
 ## Dosya açma
-- [ ] Finder: PDF'e sağ tık → Birlikte Aç → Sıddık PDF (uygulama kapalıyken)
+- [ ] Finder: PDF'e sağ tık → Birlikte Aç → Tekin PDF (uygulama kapalıyken)
 - [ ] Aynısı uygulama açıkken: yeni dosya açılır (kaydedilmemiş değişiklik varsa soru çıkar)
 - [ ] PDF'i Dock simgesine bırakma (açık ve kapalıyken)
 - [ ] PDF'i pencereye sürükleyip bırakma
-- [ ] Çift tıklama (Sıddık PDF varsayılan yapıldıysa)
+- [ ] Çift tıklama (Tekin PDF varsayılan yapıldıysa)
 - [ ] Türkçe adlı dosya: `Çalışma Özeti İş.pdf` açılır, başlıkta doğru görünür
 - [ ] Aynı dosyayı iki kez açınca "Son Açılanlar"da **tek** kayıt var (NFC/NFD)
 

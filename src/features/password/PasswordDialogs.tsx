@@ -96,7 +96,7 @@ export function ProtectDialog() {
       <form className="dlg" style={{ width: 480 }} role="dialog" aria-label="Parola koruması" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void apply(); }}>
         <div className="dhead"><h3><Lock size={16} /> Parola koruması</h3><button type="button" onClick={close} title="Kapat"><X size={16} /></button></div>
         {locked ? (
-          <p className="hint" data-testid="pw-locked">Bu belgenin izinleri kısıtlı ve bunları yalnızca belgenin sahibi değiştirebilir. Dosyayı <b>sahip parolasıyla</b> açarsanız burada değiştirebilir veya kaldırabilirsiniz. Sıddık PDF izin kısıtlarını aşmaz.</p>
+          <p className="hint" data-testid="pw-locked">Bu belgenin izinleri kısıtlı ve bunları yalnızca belgenin sahibi değiştirebilir. Dosyayı <b>sahip parolasıyla</b> açarsanız burada değiştirebilir veya kaldırabilirsiniz. Tekin PDF izin kısıtlarını aşmaz.</p>
         ) : (
           <>
             <p className="hint">{info.protected ? "Bu belge korumalı; aşağıdan değiştirebilir veya kaldırabilirsiniz." : "Koruma, belge AES-256 ile şifrelenerek kaydedilirken uygulanır."} <b>Parolayı unutursanız belge kurtarılamaz.</b></p>

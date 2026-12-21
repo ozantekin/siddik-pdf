@@ -48,7 +48,7 @@ npx tauri build --target universal-apple-darwin --bundles dmg   # macOS Universa
 
 Deneme (`-beta`) sürümleri "ön sürüm" olarak işaretlenir; README'deki düğmeleri **etkilemez**. Denemeden sonra `release:patch` (veya minor/major) ile kararlı sürüme geçilir.
 Sürüm numarasının tek kaynağı `package.json`'dur (`tauri.conf.json` onu okur, `Cargo.toml` betikle eşitlenir). Elle düzenlemeyin.
-Dosya adları: `SiddikPDF-<sürüm>-Windows.exe`, `SiddikPDF-Windows.exe` (sabit), `SiddikPDF-<sürüm>-Mac.dmg`, `SiddikPDF-Mac.dmg` (sabit), `SHA256SUMS.txt`.
+Dosya adları: `TekinPDF-<sürüm>-Windows.exe`, `TekinPDF-Windows.exe` (sabit), `TekinPDF-<sürüm>-Mac.dmg`, `TekinPDF-Mac.dmg` (sabit), `SHA256SUMS.txt`.
 
 ## Güncelleme imza anahtarı (BİR KEZ yapılır)
 
@@ -72,7 +72,7 @@ Anahtar yoksa ya da `pubkey` yer tutucuyken etiket atılırsa sürüm derlemesi 
 
 ## Güncelleme nasıl çalışır?
 
-- Program, açılıştan 10 sn sonra (günde en fazla bir kez) `https://github.com/ozantekin/siddik-pdf/releases/latest/download/latest.json` dosyasına düz bir GET atar. Başka yere bağlanmaz (Rust'ta ana makine izin listesi: `src-tauri/src/update.rs`; WebView'de CSP `connect-src` dış adres içermez; ikisi de testli).
+- Program, açılıştan 10 sn sonra (günde en fazla bir kez) `https://github.com/ozantekin/tekin-pdf/releases/latest/download/latest.json` dosyasına düz bir GET atar. Başka yere bağlanmaz (Rust'ta ana makine izin listesi: `src-tauri/src/update.rs`; WebView'de CSP `connect-src` dış adres içermez; ikisi de testli).
 - `latest/download` bağlantısı **ön sürümleri (beta) göstermez**.
 - Yeni sürümde köşe bildirimi: **Şimdi Güncelle** → indirir, imzayı doğrular → **Yeniden Başlat ve Kur** onayı → kurar. İmza geçersizse kurmaz, günlüğe yazar.
 - Windows: NSIS "passive", kullanıcı başına kurulum (yönetici izni gerekmez). Mac: uygulama yerinde değişir; **Uygulamalar** dışındaysa taşıması söylenir.

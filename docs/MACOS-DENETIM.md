@@ -6,7 +6,7 @@ Bu rapor **yalnızca inceleme** sonucudur; denetim sırasında kod değiştirilm
 
 ## 0. Özet
 
-- Uygulama macOS'ta **derleniyor ve açılıyor** (`npx tauri build --debug --bundles app` → `Siddik PDF.app`, 48 MB, süreç ayakta kaldı). `npm run tauri dev` yerine derlenmiş paketi denedim; pencere içeriğini gözle doğrulayamadım (otomasyon erişimi yok, bkz. §6).
+- Uygulama macOS'ta **derleniyor ve açılıyor** (`npx tauri build --debug --bundles app` → `Tekin PDF.app`, 48 MB, süreç ayakta kaldı). `npm run tauri dev` yerine derlenmiş paketi denedim; pencere içeriğini gözle doğrulayamadım (otomasyon erişimi yok, bkz. §6).
 - Vitest (64) ve Playwright Chromium+WebKit (26) testleri bu Mac'te ve CI'daki `macos-latest` işinde geçiyor. Yani **PDF motoru, arayüz mantığı ve WebKit davranışı** büyük ölçüde macOS'a hazır.
 - Asıl eksikler **Tauri/macOS kabuğunda**: Finder'dan dosya açma yok, native menü/⌘Q/Dock davranışı yok, kapatırken kaydedilmemiş değişiklik uyarısı çalışmıyor, trackpad pinch yok, `.dmg`/Universal/ad-hoc imza yapılandırması yok.
 - İki bulgu **Windows'ta da** hata (K3, K4); düzeltmek Windows davranışını değiştirir, bu yüzden onayınızı bekliyor.
@@ -23,7 +23,7 @@ Bu rapor **yalnızca inceleme** sonucudur; denetim sırasında kod değiştirilm
 | İmza | `adhoc, linker-signed`; `Info.plist` imzaya **bağlı değil**, `Sealed Resources=none`. Karantinaya alınmış (indirilmiş) pakette "hasarlı" uyarısına yol açabilir (**Ö**) |
 | `LSMinimumSystemVersion` | 10.13 (hedef 12.0) (**Ö**) |
 | `LSHandlerRank` | `Default`: kurulunca varsayılan PDF uygulamasını çalmaya aday olur; istenen `Alternate` (**Ö**) |
-| Bundle adı | `Siddik PDF.app` (ASCII `productName`), pencere başlığı "Sıddık PDF" (**Kz**) |
+| Bundle adı | `Tekin PDF.app` (ASCII `productName`), pencere başlığı "Tekin PDF" (**Kz**) |
 | `bundle.identifier` | `app.siddikpdf.desktop` (bkz. Soru 1) |
 
 ## 2. Windows'a özgü varsayımlar

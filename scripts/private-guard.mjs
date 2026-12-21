@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 const BLOCK = [
   /^tests\/private(\/|-fixtures\/)/i, // yerel gerçek PDF'ler
   /(^|\/)private-fixtures\//i,
-  /(^|\/)SiddikPDF-Sorun-[^/]*\.zip$/i, // "Sorun Bildir" paketleri
+  /(^|\/)(Tekin|Siddik)PDF-Sorun-[^/]*\.zip$/i, // "Sorun Bildir" paketleri
   /(^|\/)Overall\.pdf$/i,
 ];
 

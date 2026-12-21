@@ -1,5 +1,5 @@
 # dmgbuild ayarları (Finder/AppleScript gerektirmez; CI'da da çalışır).
-# Kullanım: dmgbuild -s scripts/dmg/settings.py -D app="…/Sıddık PDF.app" -D bg=scripts/dmg/background.tiff "Sıddık PDF" out.dmg
+# Kullanım: dmgbuild -s scripts/dmg/settings.py -D app="…/Tekin PDF.app" -D bg=scripts/dmg/background.tiff "Tekin PDF" out.dmg
 import os
 app = defines["app"]
 appname = os.path.basename(app)

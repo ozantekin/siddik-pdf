@@ -61,7 +61,7 @@ export function build({ check = false } = {}) {
   const fonts = fs.readFileSync("src/pdf-engine/fonts/FONT-LICENSES.txt", "utf8");
   const list = (arr) => arr.sort((a, b) => a.name.localeCompare(b.name)).map((p) => `  ${p.name} — ${p.license}${p.url ? ` — ${p.url}` : ""}`).join("\n");
   const sections = [
-    "SIDDIK PDF — ÜÇÜNCÜ TARAF YAZILIM BİLDİRİMLERİ\n\nSıddık PDF, AGPL-3.0 lisanslı özgür yazılımdır. Kaynak kod: https://github.com/ozantekin/siddik-pdf\nAşağıdaki bileşenler kendi lisanslarıyla kullanılmaktadır.",
+    "TEKIN PDF — ÜÇÜNCÜ TARAF YAZILIM BİLDİRİMLERİ\n\nTekin PDF, AGPL-3.0 lisanslı özgür yazılımdır. Kaynak kod: https://github.com/ozantekin/tekin-pdf\nAşağıdaki bileşenler kendi lisanslarıyla kullanılmaktadır.",
     "== Başlıca bileşenler ==\n  MuPDF.js (PDF motoru, WASM) — AGPL-3.0-or-later — https://mupdf.com\n  tesseract.js / tesseract.js-core (OCR) — Apache-2.0 — https://github.com/naptha/tesseract.js\n  Tesseract Türkçe eğitim verisi (tessdata_best) — Apache-2.0 — https://github.com/tesseract-ocr/tessdata_best\n  Tauri — MIT OR Apache-2.0 — https://tauri.app",
     "== Yazı tipleri ==\n" + fonts,
     `== npm paketleri (${npm.length}) ==\n${list(npm)}`,

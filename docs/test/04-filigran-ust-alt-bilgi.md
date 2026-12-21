@@ -16,7 +16,7 @@ Birkaç sayfalı, içinde yazı olan bir PDF kullanın. Her adımın yanına ✔
 | 10 | **Filigranı kaldır** | Yalnızca filigranlar gider, üst/alt bilgi kalır; Ctrl/⌘+Z geri getirir | |
 | 11 | **Üst/alt bilgiyi kaldır** | Yalnızca üst/alt bilgi gider | |
 | 12 | Kaydedip kapatın, dosyayı yeniden açın, kaldırmayı deneyin | Yine kaldırılabiliyor | |
-| 13 | Dosyayı Adobe Reader'da açın; Katmanlar panelinde "Sıddık Filigran" / "Sıddık Üst/Alt Bilgi" arayın | Katman olarak listelenir, göz simgesiyle gizlenebilir | |
+| 13 | Dosyayı Adobe Reader'da açın; Katmanlar panelinde "Tekin Filigran" / "Tekin Üst/Alt Bilgi" arayın | Katman olarak listelenir, göz simgesiyle gizlenebilir | |
 | 14 | Arka plan rengi dolu bir sayfada "arkasında" filigran deneyin | Görünmeyebilir (uyarıda yazıyor); "önünde" seçince görünür | |
 
-Not: Başka bir programla eklenmiş filigranlar bu pencereden kaldırılamaz; yalnızca Sıddık PDF'in eklediği kaldırılır.
+Not: Başka bir programla eklenmiş filigranlar bu pencereden kaldırılamaz; yalnızca Tekin PDF'in eklediği kaldırılır.

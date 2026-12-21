@@ -1,5 +1,5 @@
 {
-  "productName": "Sıddık PDF",
+  "productName": "Tekin PDF",
   "bundle": {
     "targets": ["app", "dmg"],
     "macOS": {

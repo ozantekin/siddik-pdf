@@ -98,7 +98,7 @@ pub fn system_info() -> String {
 pub fn create_report(app: AppHandle, stamp: String, notes: String, info: String, pdf_tmp: Option<String>) -> Result<String, String> {
   let safe: String = stamp.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
   let desktop = app.path().desktop_dir().map_err(|e| e.to_string())?;
-  let out = desktop.join(format!("SiddikPDF-Sorun-{safe}.zip"));
+  let out = desktop.join(format!("TekinPDF-Sorun-{safe}.zip"));
   let zf = File::create(&out).map_err(|e| e.to_string())?;
   let mut z = zip::ZipWriter::new(zf);
   let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -134,7 +134,7 @@ pub fn create_report(app: AppHandle, stamp: String, notes: String, info: String,
 /// Yalnızca sabit, güvenli adreslerde (README/Hakkında bağlantıları) varsayılan tarayıcıyı açar.
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
-  const OK: [&str; 2] = ["https://github.com/ozantekin/siddik-pdf", "https://github.com/ozantekin/siddik-pdf/"];
+  const OK: [&str; 2] = ["https://github.com/ozantekin/tekin-pdf", "https://github.com/ozantekin/tekin-pdf/"];
   if !OK.iter().any(|p| url == *p || url.starts_with(&format!("{}/", p.trim_end_matches('/')))) {
     return Err("izin verilmeyen adres".into());
   }

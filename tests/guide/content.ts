@@ -1,10 +1,10 @@
 /** Test rehberinin tek kaynağı: hem .md hem tek sayfalık PDF buradan üretilir. */
-export const TITLE = "Sıddık PDF — Deneme Rehberi";
+export const TITLE = "Tekin PDF — Deneme Rehberi";
 export const INTRO = "Merhaba! Bu program, PDF'lerdeki yazıları değiştirmenizi sağlar. Aşağıdaki işleri kendi dosyalarınızla deneyin. Bir şey olmazsa veya yanlış olursa suç sizde değil, programda. Toplam 15–20 dakika.";
 export const SETUP = [
-  "Size gönderilen kurulum dosyasına (SiddikPDF…exe) çift tıklayın.",
+  "Size gönderilen kurulum dosyasına (TekinPDF…exe) çift tıklayın.",
   "Mavi \"Windows bilgisayarınızı korudu\" uyarısı çıkarsa: \"Ek bilgi\" → \"Yine de çalıştır\".",
-  "Kur'a basıp bitirin; masaüstündeki \"Sıddık PDF\" simgesiyle açın.",
+  "Kur'a basıp bitirin; masaüstündeki \"Tekin PDF\" simgesiyle açın.",
 ];
 export const TASKS = [
   "Aç… düğmesiyle kendi bilgisayarınızdan bir PDF açın.",
@@ -32,7 +32,7 @@ export const QUESTIONS = [
 ];
 export const PROBLEM = [
   "Bir sorun olursa: Yardım → \"Sorun Bildir…\" → birkaç kelime yazın → \"Paketi Hazırla\".",
-  "Masaüstünde \"SiddikPDF-Sorun-…\" dosyası oluşur; onu WhatsApp ile bana gönderin.",
+  "Masaüstünde \"TekinPDF-Sorun-…\" dosyası oluşur; onu WhatsApp ile bana gönderin.",
   "Belgenizi göndermek isteyip istemediğiniz size kalmış; kutuyu siz işaretlersiniz.",
 ];
 

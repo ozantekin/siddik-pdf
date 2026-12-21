@@ -1,5 +1,5 @@
 {
-  "app": "Sıddık PDF",
+  "app": "Tekin PDF",
   "menu": { "file": "Dosya", "edit": "Düzen", "view": "Görünüm", "help": "Yardım" },
   "reportProblem": "Sorun Bildir…", "openLogs": "Sorun Kaydı Klasörünü Aç",
   "open": "Aç…", "save": "Kaydet", "saveAs": "Farklı Kaydet…", "recent": "Son açılanlar", "noRecent": "Yok",

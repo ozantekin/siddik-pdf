@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use url::Url;
 
-pub const DEFAULT_ENDPOINT: &str = "https://github.com/ozantekin/siddik-pdf/releases/latest/download/latest.json";
+pub const DEFAULT_ENDPOINT: &str = "https://github.com/ozantekin/tekin-pdf/releases/latest/download/latest.json";
 /// Güncelleme isteklerinin gidebileceği tek ana makineler.
 pub const ALLOWED_HOSTS: [&str; 3] = ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
 
@@ -143,7 +143,7 @@ mod tests {
   #[test]
   fn yalniz_github_adreslerine_izin_verir() {
     for ok in [
-      "https://github.com/ozantekin/siddik-pdf/releases/latest/download/latest.json",
+      "https://github.com/ozantekin/tekin-pdf/releases/latest/download/latest.json",
       "https://objects.githubusercontent.com/x/y",
       "https://release-assets.githubusercontent.com/x",
     ] {

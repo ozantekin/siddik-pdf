@@ -49,7 +49,7 @@ if (!isPrerelease(next)) fs.writeFileSync("CHANGELOG.md", releaseChangelog(md, n
 
 sh("git add -A");
 sh(`git commit -m "chore(release): ${tag}"`);
-sh(`git tag -a ${tag} -m "Sıddık PDF ${next}"`);
+sh(`git tag -a ${tag} -m "Tekin PDF ${next}"`);
 sh(`git push origin main ${tag}`);
 const url = sh("git remote get-url origin").replace(/^git@github.com:/, "https://github.com/").replace(/\.git$/, "");
 console.log(`\n✓ ${tag} gönderildi. Derleme birkaç dakika sürer, buradan izleyin:\n  ${url}/actions\n  Bitince: ${url}/releases\n`);
