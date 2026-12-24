@@ -5,6 +5,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.3.0] - 2026-12-24
+
 ### Düzeltildi
 - "Metni Düzenle"de bir yazıya tıklayınca sayfanın üstündeki çapraz filigran açılıyordu; artık tıklanan yazı açılıyor.
 - Filigranlı belgelerde bir yazı değiştirilince filigranın harfleri siliniyordu.
