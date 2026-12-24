@@ -2,7 +2,8 @@ import { engine } from "../../engine-instance";
 import { t } from "../../i18n";
 import { fontLabel } from "../../pdf-engine/font-matcher";
 import type { TextBlock, TextStyle } from "../../pdf-engine/text-model";
-import { useStore } from "../../store";
+import { useStore, type EditingState } from "../../store";
+import { FAMILY, measure } from "./TextEditor";
 
 const set = useStore.getState().set;
 
@@ -31,6 +32,22 @@ export async function startEdit(page: number, block: TextBlock | null, at?: { x:
   }
 }
 
+/** Yeni yazı eskisinden genişleyip sağdaki yazıya ya da sayfa kenarına taşıyor mu? (yalnızca sola hizalı) */
+async function runsIntoNeighbor(ed: EditingState): Promise<boolean> {
+  const { block, style, text, page } = ed;
+  if (!block || style.align !== "left") return false;
+  const [x0, y0, x1, y1] = block.bbox;
+  const font = `${style.italic ? "italic " : ""}${style.bold ? 700 : 400} ${style.size}px ${FAMILY[style.fontKey]}`;
+  const right = x0 + Math.max(0, ...text.split("\n").map((l) => measure(l, font)));
+  if (right <= x1 + 2) return false;
+  const others = await engine.getTextBlocks(page);
+  const limit = Math.min(
+    useStore.getState().sizes[page].width,
+    ...others.filter((o) => o.id !== block.id && o.bbox[0] >= x1 - 1 && o.bbox[1] < y1 - 1 && o.bbox[3] > y0 + 1).map((o) => o.bbox[0]),
+  );
+  return right > limit;
+}
+
 export function cancelEdit(): void {
   set({ editing: null });
 }
@@ -43,9 +60,11 @@ export async function commitEdit(): Promise<void> {
     if (ed.block) {
       const unchanged = ed.text === ed.block.lines.map((l) => l.text).join("\n") && !useStore.getState().styleTouched;
       if (unchanged) return;
+      const hits = await runsIntoNeighbor(ed);
       const r = await engine.editBlock(ed.page, ed.block, ed.text, ed.style);
       if (r.overflow) set({ notice: { kind: "warn", text: t("overflow") } });
       else if (r.fontFallback) set({ notice: { kind: "info", text: t("fontChanged", { from: ed.originalFont ?? "", to: fontLabel(ed.style.fontKey) }) } });
+      if (hits && !r.overflow) set({ notice: { kind: "warn", text: t("tooLong") } });
     } else if (ed.text.trim() && ed.at) {
       const w = Math.min(320, useStore.getState().sizes[ed.page].width - ed.at.x - 24);
       const r = await engine.addTextBox(ed.page, ed.at.x, ed.at.y + ed.style.size, w, ed.text, ed.style);

@@ -6,7 +6,7 @@ import { transformSelected } from "./actions";
 type Drag = { kind: "move" | "resize"; sx: number; sy: number; corner?: [number, number]; ax?: number; ay?: number; dx: number; dy: number; s: number };
 
 /** Seçilebilir görsel: sürükleyerek taşı, köşelerden orantılı boyutlandır. */
-export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
+export function ImageBox({ img, page, z }: { img: ImageObj; page: number; z?: number }) {
   const { zoom, selection, set } = useStore();
   const selected = selection?.kind === "image" && selection.page === page && selection.index === img.index;
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -72,7 +72,7 @@ export function ImageBox({ img, page }: { img: ImageObj; page: number }) {
     <div
       className={"imgbox" + (selected ? " sel" : "")}
       data-testid="imgbox"
-      style={{ left: L * zoom, top: T * zoom, width: W * zoom, height: H * zoom }}
+      style={{ zIndex: selected ? 9000 : z, left: L * zoom, top: T * zoom, width: W * zoom, height: H * zoom }}
       onPointerDown={(e) => start(e, "move")}
       onPointerUp={end}
       onClick={(e) => e.stopPropagation()}

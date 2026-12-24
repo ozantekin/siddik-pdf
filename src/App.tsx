@@ -49,7 +49,7 @@ function Menu({ label, items }: { label: string; items: ([string, string, () => 
       {open && (
         <div className="menu-pop" onClick={() => setOpen(false)}>
           {items.map((it, i) => it === "-" ? <hr key={i} /> : (
-            <button key={i} onClick={it[2]}><span>{it[0]}</span><kbd>{it[1]}</kbd></button>
+            <button key={i} onClick={it[2]} title={it[0]}><span>{it[0]}</span><kbd>{it[1]}</kbd></button>
           ))}
         </div>
       )}
@@ -155,11 +155,11 @@ export default function App() {
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Tanıtımı Tekrar Göster", "", () => set({ tourOpen: true })], ["Tekin PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
-          <span className="title">{s.fileName}{s.dirty ? " •" : ""}</span>
+          <span className="title" data-testid="doc-title" title={s.path ?? s.fileName ?? ""}>{s.fileName}{s.dirty ? " •" : ""}</span>
         </div>
         <div className="toolbar">
           <button onClick={() => void openDialog()} title={t("open")}><FolderOpen size={16} />{t("open")}</button>
-          <button onClick={() => void saveFile()} disabled={!s.fileName || s.readOnly} title={t("save")}><Save size={16} />{t("save")}</button>
+          <button className={s.dirty ? "unsaved" : ""} data-testid="savebtn" onClick={() => void saveFile()} disabled={!s.fileName || s.readOnly} title={s.dirty ? "Kaydedilmemiş değişiklik var" : t("save")}><Save size={16} />{t("save")}</button>
           <span className="sep" />
           <button onClick={() => void undo()} disabled={!s.canUndo} title={t("undo")}><Undo2 size={16} /></button>
           <button onClick={() => void redo()} disabled={!s.canRedo} title={t("redo")}><Redo2 size={16} /></button>

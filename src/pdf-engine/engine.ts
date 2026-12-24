@@ -1,6 +1,7 @@
 import * as mupdf from "mupdf";
 import { fontFileName, matchFont } from "./font-matcher";
 import { ALL_PERMS, type PermSet, type ProtectionInfo, type ProtectionRequest } from "./text-model";
+import { IDENTITY, isSkewed, mul, scan, type Mat, type ResKind, type ScanHooks } from "./content";
 import { binarizeLocal, estimateTextSkew, rotateGray, type Gray } from "./ocr-prep";
 import type { OcrPrepOptions, OcrPrepResult } from "./text-model";
 import type { FormInfo, ImageWatermarkOptions, HeaderFooterOptions, StampKind, StampCounts, StampLayer, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
@@ -21,8 +22,36 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
 
 import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
-import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, splitCells } from "./layout";
+import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, splitCells, joinRows } from "./layout";
 export { EngineError };
+
+/** Kaynak sözlüğünde henüz kullanılmayan bir ad (`ad_0` gibi alt adlar da boş olmalı). */
+function freshName(dict: mupdf.PDFObject, prefix: string, start: number): string {
+  const used: string[] = [];
+  dict.forEach((_v, k) => used.push(String(k)));
+  let n = start;
+  while (used.some((u) => u === `${prefix}${n}` || u.startsWith(`${prefix}${n}_`))) n++;
+  return `${prefix}${n}`;
+}
+
+/**
+ * Bir satırı silmek için satırın gövdesinden geçen ince şerit. Redaction dikdörtgene değen her harfi götürür;
+ * satır kutusunun tamamı kullanılırsa sıkışık tablolarda üst/alt satırın harfleri de silinir.
+ */
+const eraseBand = (l: TextLine): Rect =>
+  l.vertical ? l.bbox : [l.bbox[0] + 0.3, l.y - l.size * 0.35, Math.max(l.bbox[0] + 0.6, l.bbox[2] - 0.3), l.y - l.size * 0.2];
+
+/** İçerik akışları bayt dizisidir; her bayt tek karaktere karşılık gelecek şekilde okunup yazılır. */
+function latin1(b: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return out;
+}
+function fromLatin1(s: string): Uint8Array {
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
+  return b;
+}
 
 export interface EditResult {
   fontFallback?: boolean; // orijinal font istenmişti ama glif eksik
@@ -32,6 +61,7 @@ export interface EditResult {
 
 /** Güvenle yeniden yazılamayan metin türleri: neden döndürür, düzenlenebiliyorsa undefined. */
 export function lockedReason(lines: TextLine[]): string | undefined {
+  if (lines.some((l) => l.rotated)) return "Döndürülmüş (yan veya ters) yazı düzenlenemez; yazı bozulmasın diye kilitli.";
   if (lines.some((l) => l.vertical)) return "Dikey yazılmış metin düzenlenemez. Belgenin geri kalanı düzenlenebilir.";
   if (lines.some((l) => /^Type3\b/.test(l.fontName))) return "Bu yazı resim gibi çizilmiş (Type3 yazı türü); düzenlenemez. Üzerine yeni metin kutusu ekleyebilirsiniz.";
   if (lines.some((l) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(l.text))) return "Sağdan sola yazılan diller (Arapça, İbranice…) henüz düzenlenemez; yazı bozulmasın diye kilitli.";
@@ -345,10 +375,12 @@ export class PdfEngine {
   private collectLinesFrom(st: mupdf.StructuredText): { block: number; line: TextLine }[] {
     const out: { block: number; line: TextLine }[] = [];
     let block = -1;
-    interface Cur { vertical: boolean; text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect; right: number; ink: number; split: boolean; q: Rect | null }
+    interface Cur { vertical: boolean; rotated: boolean; skewed: boolean; text: string; x: number; y: number; font: mupdf.Font; size: number; color: RGB; bbox: Rect; right: number; ink: number; split: boolean; q: Rect | null }
     let cur: Cur | null = null;
     let lineBox: Rect = [0, 0, 0, 0];
     let vertical = false;
+    let rotated = false;
+    let skewed = false;
     let splitSeen = false;
     const toRgb = (c: number[]): RGB =>
       c.length >= 3 ? [c[0], c[1], c[2]] : c.length === 1 ? [c[0], c[0], c[0]] : [0, 0, 0];
@@ -371,6 +403,8 @@ export class PdfEngine {
             bold: m.bold,
             italic: m.italic,
             vertical: cur.vertical || undefined,
+            rotated: cur.rotated || undefined,
+            skewed: cur.skewed || undefined,
           },
         });
       }
@@ -380,9 +414,11 @@ export class PdfEngine {
       beginTextBlock: () => {
         block++;
       },
-      beginLine: (bbox, wmode) => {
+      beginLine: (bbox, wmode, dir) => {
         lineBox = [...bbox] as Rect;
         vertical = wmode === 1;
+        skewed = !vertical && !!dir && isSkewed(dir[0], dir[1]);
+        rotated = !vertical && !skewed && !!dir && dir[0] < 0.99;
         cur = null;
       },
       onChar: (c, origin, font, size, quad, color) => {
@@ -397,7 +433,7 @@ export class PdfEngine {
           splitSeen = true;
         }
         if (!cur) {
-          cur = { vertical, text: "", x: origin[0], y: origin[1], font, size, color: toRgb(color as number[]), bbox: lineBox, right: x1, ink: x1, split: splitSeen, q: null };
+          cur = { vertical, rotated, skewed, text: "", x: origin[0], y: origin[1], font, size, color: toRgb(color as number[]), bbox: lineBox, right: x1, ink: x1, split: splitSeen, q: null };
         }
         if (!blank) cur.ink = x1;
         cur.text += c;
@@ -416,6 +452,7 @@ export class PdfEngine {
   getTextBlocks(pageIndex: number): TextBlock[] {
     const groups = new Map<number, TextLine[]>();
     for (const { block, line } of this.collectLines(pageIndex)) {
+      if (line.skewed) continue; // çapraz filigran: tıklanamaz, sayfanın kalanını örtmesin
       if (!groups.has(block)) groups.set(block, []);
       groups.get(block)!.push(line);
     }
@@ -433,7 +470,7 @@ export class PdfEngine {
         ] as Rect,
       };
     });
-    return mergeParagraphs(blocks.flatMap(splitCells)).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
+    return mergeParagraphs(blocks.flatMap(splitCells).map(joinRows)).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
   }
 
   pageText(pageIndex: number): string {
@@ -677,35 +714,17 @@ export class PdfEngine {
     const page = this.page(pageIndex);
     const ref = srcRef ?? doc.addImage(img);
     const m = mupdf.Matrix.concat(mupdf.Matrix.concat([1, 0, 0, -1, 0, 1], ctm), mupdf.Matrix.invert(page.getTransform()));
-    const name = `FSi${doc.countObjects()}`;
-    const pageObj = page.getObject();
-    let res = pageObj.get("Resources");
-    if (res.isNull()) {
-      res = doc.newDictionary();
-      pageObj.put("Resources", res);
-    }
+    const res = this.ownResources(page);
     let xo = res.get("XObject");
     if (xo.isNull()) {
       xo = doc.newDictionary();
       res.put("XObject", xo);
     }
+    const name = freshName(xo, "FSi", doc.countObjects());
     xo.put(name, ref);
     const stream = doc.addStream(`q ${m.map((n) => +n.toFixed(5)).join(" ")} cm /${name} Do Q`, {});
-    const contents = pageObj.get("Contents");
-    if (back) {
-      // Arka plana: yeni akış ilk sırada çizilir, mevcut içerik üstüne biner.
-      const arr = doc.newArray();
-      arr.push(stream);
-      if (contents.isArray()) for (let k = 0; k < contents.length; k++) arr.push(contents.get(k));
-      else if (!contents.isNull()) arr.push(contents);
-      pageObj.put("Contents", arr);
-    } else if (contents.isArray()) contents.push(stream);
-    else {
-      const arr = doc.newArray();
-      if (!contents.isNull()) arr.push(contents);
-      arr.push(stream);
-      pageObj.put("Contents", arr);
-    }
+    // Arka plana: ilk sırada çizilir, mevcut içerik üstüne biner.
+    this.appendContent(page, stream, back ? "back" : "front");
   }
 
   /** Görseli en öne ("front") veya en arkaya ("back") alır; konum/boyut değişmez. */
@@ -822,7 +841,7 @@ export class PdfEngine {
 
   /** İki nokta (sayfa uzayı) arasındaki metni işaretler. Seçilen metin yoksa 0 döner. */
   addMarkup(pageIndex: number, type: MarkupType, p: [number, number], q: [number, number], color: RGB): number {
-    const quads = this.page(pageIndex).toStructuredText("").highlight(p, q, 1000);
+    const quads = this.selectQuads(pageIndex, p, q);
     if (!quads.length) return 0;
     this.beforeMutation();
     const page = this.page(pageIndex);
@@ -833,6 +852,49 @@ export class PdfEngine {
     this.markNew(a);
     a.update();
     return quads.length;
+  }
+
+  /**
+   * Sürüklenen iki nokta arasındaki yazının alanları (satır başına bir dörtgen). Seçim ekranda GÖRÜNEN konuma göre
+   * yapılır: içerik akışı sırasına göre seçmek, tek satırlık sürüklemede sayfanın başka yerlerini de boyuyordu.
+   * Çapraz yazılar (filigran) seçime girmez.
+   */
+  private selectQuads(pageIndex: number, p: [number, number], q: [number, number]): mupdf.Quad[] {
+    type Ch = { line: number; x0: number; y0: number; x1: number; y1: number };
+    const chars: Ch[] = [];
+    let line = 0, skip = false;
+    this.page(pageIndex).toStructuredText("").walk({
+      beginLine: (_b, _w, dir) => { line++; skip = isSkewed(dir[0], dir[1]); },
+      onChar: (c, _o, _f, _s, quad) => {
+        if (skip || !c.trim()) return;
+        const xs = [quad[0], quad[2], quad[4], quad[6]], ys = [quad[1], quad[3], quad[5], quad[7]];
+        chars.push({ line, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+      },
+    });
+    const dist = (c: Ch, [x, y]: [number, number]) => Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), 3 * Math.max(c.y0 - y, 0, y - c.y1));
+    const near = (pt: [number, number]) => chars.reduce<Ch | null>((best, c) => (!best || dist(c, pt) < dist(best, pt) ? c : best), null);
+    const [top, bottom] = p[1] <= q[1] ? [p, q] : [q, p];
+    const a = near(top), b = near(bottom);
+    if (!a || !b || (dist(a, top) > 24 && dist(b, bottom) > 24)) return [];
+    const mid = (c: Ch) => (c.y0 + c.y1) / 2;
+    const sameRow = (c: Ch, r: Ch) => Math.abs(mid(c) - mid(r)) < (r.y1 - r.y0) * 0.6;
+    const span = (n: number) => chars.filter((c) => c.line === n);
+    const colX0 = Math.min(...span(a.line).map((c) => c.x0), ...span(b.line).map((c) => c.x0));
+    const colX1 = Math.max(...span(a.line).map((c) => c.x1), ...span(b.line).map((c) => c.x1));
+    const cx = (c: Ch) => (c.x0 + c.x1) / 2;
+    const picked = chars.filter((c) => {
+      if (sameRow(a, b)) return sameRow(c, a) && cx(c) >= Math.min(p[0], q[0]) && cx(c) <= Math.max(p[0], q[0]);
+      if (sameRow(c, a)) return cx(c) >= top[0] && cx(c) <= colX1;
+      if (sameRow(c, b)) return cx(c) <= bottom[0] && cx(c) >= colX0;
+      return mid(c) > mid(a) && mid(c) < mid(b) && cx(c) >= colX0 && cx(c) <= colX1;
+    });
+    const rows = new Map<number, Ch>();
+    for (const c of picked) {
+      const r = rows.get(c.line);
+      if (!r) rows.set(c.line, { ...c });
+      else { r.x0 = Math.min(r.x0, c.x0); r.y0 = Math.min(r.y0, c.y0); r.x1 = Math.max(r.x1, c.x1); r.y1 = Math.max(r.y1, c.y1); }
+    }
+    return [...rows.values()].map((r) => [r.x0, r.y0, r.x1, r.y0, r.x0, r.y1, r.x1, r.y1] as mupdf.Quad);
   }
 
   getMarkups(pageIndex: number): MarkupObj[] {
@@ -1112,16 +1174,7 @@ export class PdfEngine {
       const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [a * x + c * y + e, b * x + d2 * y + f]);
       const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
       const ops = `q ${bg.map((v) => v.toFixed(3)).join(" ")} rg ${Math.min(...xs).toFixed(2)} ${Math.min(...ys).toFixed(2)} ${(Math.max(...xs) - Math.min(...xs)).toFixed(2)} ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)} re f Q`;
-      const stream = doc.addStream(ops, {});
-      const pageObj = page.getObject();
-      const contents = pageObj.get("Contents");
-      if (contents.isArray()) contents.push(stream);
-      else {
-        const arr = doc.newArray();
-        if (!contents.isNull()) arr.push(contents);
-        arr.push(stream);
-        pageObj.put("Contents", arr);
-      }
+      this.appendContent(page, doc.addStream(ops, {}));
       const h = y1 - y0;
       const size = Math.max(6, Math.min(48, sizeHint ?? h * 0.78));
       const style: TextStyle = { fontKey: "carlito", size, color: ink, bold: false, italic: false, align: "left", lineHeight: 1.2 };
@@ -1146,14 +1199,12 @@ export class PdfEngine {
       for (const { page: pi, words } of todo) {
         const page = this.page(pi);
         const inv = mupdf.Matrix.invert(page.getTransform());
-        const id = doc.countObjects();
-        const pageObj = page.getObject();
-        let res = pageObj.get("Resources");
-        if (res.isNull()) { res = doc.newDictionary(); pageObj.put("Resources", res); }
+        const res = this.ownResources(page);
         let fonts = res.get("Font");
         if (fonts.isNull()) { fonts = doc.newDictionary(); res.put("Font", fonts); }
-        fonts.put(`FOcr${id}`, ref);
-        let ops = `q BT 3 Tr /FOcr${id} 10 Tf\n`;
+        const ocrName = freshName(fonts, "FOcr", doc.countObjects());
+        fonts.put(ocrName, ref);
+        let ops = `q BT 3 Tr /${ocrName} 10 Tf\n`;
         for (const w of words) {
           const text = w.text.trim();
           if (!text) continue;
@@ -1165,19 +1216,11 @@ export class PdfEngine {
           const tz = Math.max(10, Math.min(400, ((x1 - x0) / natural) * 100));
           const hex = [...text + " "].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
           const tm = mupdf.Matrix.concat([1, 0, 0, -1, x0, y1 - h * 0.2], inv).map((n) => +n.toFixed(4)).join(" ");
-          ops += `/FOcr${id} ${size.toFixed(2)} Tf ${tz.toFixed(1)} Tz ${tm} Tm <${hex}> Tj\n`;
+          ops += `/${ocrName} ${size.toFixed(2)} Tf ${tz.toFixed(1)} Tz ${tm} Tm <${hex}> Tj\n`;
           count++;
         }
         ops += "ET Q";
-        const stream = doc.addStream(ops, {});
-        const contents = pageObj.get("Contents");
-        if (contents.isArray()) contents.push(stream);
-        else {
-          const arr = doc.newArray();
-          if (!contents.isNull()) arr.push(contents);
-          arr.push(stream);
-          pageObj.put("Contents", arr);
-        }
+        this.appendContent(page, doc.addStream(ops, {}));
       }
       return count;
     } catch (e) {
@@ -1618,20 +1661,21 @@ export class PdfEngine {
     const py = o.y + ox * -s + oy * -c;
     const inv = mupdf.Matrix.invert(page.getTransform());
     const tm = mupdf.Matrix.concat([c, -s, -s, -c, px, py], inv).map((n) => +n.toFixed(4)).join(" ");
-    const id = doc.countObjects();
     const res = this.ownResources(page);
     let fonts = res.get("Font");
     if (fonts.isNull()) { fonts = doc.newDictionary(); res.put("Font", fonts); }
-    fonts.put(`FSt${id}`, ref);
+    const fontName = freshName(fonts, "FSt", doc.countObjects());
+    fonts.put(fontName, ref);
     let gs = res.get("ExtGState");
     if (gs.isNull()) { gs = doc.newDictionary(); res.put("ExtGState", gs); }
     const g = doc.newDictionary();
     g.put("ca", doc.newReal(o.opacity));
     g.put("CA", doc.newReal(o.opacity));
-    gs.put(`GSt${id}`, g);
+    const gsName = freshName(gs, "GSt", doc.countObjects());
+    gs.put(gsName, g);
     const hex = [...text].map((ch) => font.encodeCharacter(ch.codePointAt(0)!).toString(16).padStart(4, "0")).join("");
     const [r, gg, b] = o.color;
-    const ops = `q /GSt${id} gs ${r} ${gg} ${b} rg BT /FSt${id} ${o.size} Tf ${tm} Tm <${hex}> Tj ET Q`;
+    const ops = `q /${gsName} gs ${r} ${gg} ${b} rg BT /${fontName} ${o.size} Tf ${tm} Tm <${hex}> Tj ET Q`;
     this.appendStamp(page, ops, o.kind ?? "hf", o.layer ?? "front");
   }
 
@@ -1684,26 +1728,13 @@ export class PdfEngine {
    */
   private appendStamp(page: mupdf.PDFPage, ops: string, kind: StampKind, layer: StampLayer): void {
     const doc = this.d();
-    const pageObj = page.getObject();
     const res = this.ownResources(page);
     let props = res.get("Properties");
     if (props.isNull()) { props = doc.newDictionary(); res.put("Properties", props); }
     const ocName = kind === "wm" ? "SidWM" : "SidHF";
     props.put(ocName, this.ocgFor(kind));
     const body = `%SIDDIK:${kind}\n/OC /${ocName} BDC\n${ops}\nEMC\n`;
-    const stream = doc.addStream(body, {});
-    const contents = pageObj.get("Contents");
-    const arr = doc.newArray();
-    const own = !contents.isNull();
-    if (layer === "back") {
-      // özgün içerik başka bir graf durumu bırakabilir; arkaya koyarken kendi q/Q'imiz yeterli
-      arr.push(stream);
-      if (own) { if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i)); else arr.push(contents); }
-    } else {
-      if (own) { if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i)); else arr.push(contents); }
-      arr.push(stream);
-    }
-    pageObj.put("Contents", arr);
+    this.appendContent(page, doc.addStream(body, {}), layer);
   }
 
   /** Bu motorun eklediği damga akışlarını sayar (sayfa sayısı olarak). */
@@ -1779,18 +1810,19 @@ export class PdfEngine {
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
         const m: [number, number, number, number, number, number] = [w * c, -w * s, -h * s, -h * c, cx - 0.5 * w * c + 0.5 * h * s, cy + 0.5 * w * s + 0.5 * h * c];
         const tm = mupdf.Matrix.concat(m, mupdf.Matrix.invert(page.getTransform())).map((n) => +n.toFixed(4)).join(" ");
-        const id = doc.countObjects();
         const res = this.ownResources(page);
         let xo = res.get("XObject");
         if (xo.isNull()) { xo = doc.newDictionary(); res.put("XObject", xo); }
-        xo.put(`ImSt${id}`, ref);
+        const imName = freshName(xo, "ImSt", doc.countObjects());
+        xo.put(imName, ref);
         let gs = res.get("ExtGState");
         if (gs.isNull()) { gs = doc.newDictionary(); res.put("ExtGState", gs); }
         const g = doc.newDictionary();
         g.put("ca", doc.newReal(o.opacity));
         g.put("CA", doc.newReal(o.opacity));
-        gs.put(`GSt${id}`, g);
-        this.appendStamp(page, `q /GSt${id} gs ${tm} cm /ImSt${id} Do Q`, "wm", o.layer);
+        const gsName = freshName(gs, "GSt", doc.countObjects());
+        gs.put(gsName, g);
+        this.appendStamp(page, `q /${gsName} gs ${tm} cm /${imName} Do Q`, "wm", o.layer);
       }
     } catch (e) {
       this.undo();
@@ -2096,18 +2128,14 @@ export class PdfEngine {
     const step = st.size * st.lineHeight;
     const inv = mupdf.Matrix.invert(page.getTransform());
 
-    const fname = `FSd${doc.countObjects()}`;
-    const pageObj = page.getObject();
-    let res = pageObj.get("Resources");
-    if (res.isNull()) {
-      res = doc.newDictionary();
-      pageObj.put("Resources", res);
-    }
+    const res = this.ownResources(page);
     let fonts = res.get("Font");
     if (fonts.isNull()) {
       fonts = doc.newDictionary();
       res.put("Font", fonts);
     }
+    // Belge daha önce bu uygulamayla düzenlenmiş olabilir: var olan bir kaynağın adı asla yeniden kullanılmaz.
+    const fname = freshName(fonts, "FSd", doc.countObjects());
     if (multi) multi.parts.forEach((pt, i) => fonts.put(`${fname}_${i}`, pt.ref));
     else fonts.put(fname, ref);
 
@@ -2169,26 +2197,111 @@ export class PdfEngine {
       }
     });
     ops += "Q";
-    const stream = doc.addStream(ops, {});
-    const contents = pageObj.get("Contents");
-    if (contents.isArray()) contents.push(stream);
-    else {
-      const arr = doc.newArray();
-      if (!contents.isNull()) arr.push(contents);
-      arr.push(stream);
-      pageObj.put("Contents", arr);
-    }
+    this.appendContent(page, doc.addStream(ops, {}));
     const bottom = baseline + (lines.length - 1) * step + st.size * 0.3;
     return { overflow: false, bottom };
   }
 
+  // ---------- içerik akışı ----------
+  private readContents(pageObj: mupdf.PDFObject): string {
+    const c = pageObj.get("Contents");
+    if (c.isNull()) return "";
+    const parts: string[] = [];
+    const n = c.isArray() ? c.length : 1;
+    for (let i = 0; i < n; i++) parts.push(latin1((c.isArray() ? c.get(i) : c).readStream().asUint8Array()));
+    return parts.join("\n");
+  }
+
+  private scanHooks(res: mupdf.PDFObject, depth = 0): ScanHooks {
+    const alpha = (name: string) => {
+      const ca = res.get("ExtGState").get(name.slice(1)).get("ca");
+      return ca.isNumber() ? ca.asNumber() : 1;
+    };
+    return {
+      alpha,
+      isWatermarkForm: (name, ctm) => {
+        if (depth > 2) return false;
+        const form = res.get("XObject").get(name.slice(1));
+        if (!form.isStream() || !form.get("Subtype").isName() || form.get("Subtype").asName() !== "Form") return false;
+        const m = form.get("Matrix");
+        const matrix = (m.isArray() ? [0, 1, 2, 3, 4, 5].map((k) => m.get(k).asNumber()) : [...IDENTITY]) as Mat;
+        const own = form.get("Resources");
+        const r = scan(latin1(form.readStream().asUint8Array()), this.scanHooks(own.isNull() ? res : own, depth + 1), mul(matrix, ctm));
+        return r.water > 0 && r.plain === 0;
+      },
+    };
+  }
+
+  /** Sayfanın var olan içeriğini q…Q ile yalıtır: sonradan eklenen metin/görsel, belgenin açık bıraktığı dönüşümden etkilenmez. */
+  private isolate(page: mupdf.PDFPage): void {
+    const doc = this.d();
+    const pageObj = page.getObject();
+    const contents = pageObj.get("Contents");
+    if (contents.isNull()) return;
+    const r = scan(this.readContents(pageObj), { alpha: () => 1 });
+    if (!r.leaks) return;
+    const arr = doc.newArray();
+    arr.push(doc.addStream("q\n".repeat(r.underflow + 1), {}));
+    if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i));
+    else arr.push(contents);
+    arr.push(doc.addStream("\n" + "Q\n".repeat(r.depth + 1), {}));
+    pageObj.put("Contents", arr);
+  }
+
+  /** İçeriğe yeni akış ekler (önde: en üstte; arkada: en altta). */
+  private appendContent(page: mupdf.PDFPage, stream: mupdf.PDFObject, layer: "front" | "back" = "front"): void {
+    const doc = this.d();
+    this.isolate(page);
+    const pageObj = page.getObject();
+    const contents = pageObj.get("Contents");
+    const arr = doc.newArray();
+    if (layer === "back") arr.push(stream);
+    if (contents.isArray()) for (let i = 0; i < contents.length; i++) arr.push(contents.get(i));
+    else if (!contents.isNull()) arr.push(contents);
+    if (layer === "front") arr.push(stream);
+    pageObj.put("Contents", arr);
+  }
+
+  /**
+   * Verilen dikdörtgenlerdeki metni siler. Redaction dikdörtgene değen HER harfi götürdüğü için, üstten geçen
+   * filigran (çapraz ya da soluk büyük yazı) önce akıştan çıkarılır, silmeden sonra aynen geri konur.
+   */
   private removeText(pageIndex: number, rects: Rect[]): void {
-    const page = this.page(pageIndex);
+    const doc = this.d();
+    let page = this.page(pageIndex);
+    const pageObj = page.getObject();
+    const res = this.ownResources(page);
+    const found = scan(this.readContents(pageObj), this.scanHooks(res));
+    const saved = new Map<string, mupdf.PDFObject>();
+    if (found.lifted.length) {
+      for (const l of found.lifted)
+        for (const ref of l.refs) saved.set(ref.kind + ref.name, res.get(ref.kind).get(ref.name.slice(1)));
+      pageObj.put("Contents", doc.addStream(fromLatin1(found.rest), {}));
+      page = this.page(pageIndex);
+    }
     for (const r of rects) {
       const a = page.createAnnotation("Redact");
       a.setRect(r); // stext ile aynı uzay (y aşağı)
     }
     page.applyRedactions(false, mupdf.PDFPage.REDACT_IMAGE_NONE, mupdf.PDFPage.REDACT_LINE_ART_NONE, mupdf.PDFPage.REDACT_TEXT_REMOVE);
+    if (!found.lifted.length) return;
+    const after = this.ownResources(page);
+    let n = 0;
+    const put = (kind: ResKind, name: string): string => {
+      let dict = after.get(kind);
+      if (dict.isNull()) { dict = doc.newDictionary(); after.put(kind, dict); }
+      let fresh: string;
+      do fresh = `TkW${n++}`; while (!dict.get(fresh).isNull());
+      dict.put(fresh, saved.get(kind + name)!);
+      return "/" + fresh;
+    };
+    // arkadakiler ters sırayla en alta eklenir ki kendi aralarındaki sıra korunsun
+    const behind = found.lifted.filter((l) => l.behind).reverse();
+    for (const l of [...behind, ...found.lifted.filter((l) => !l.behind)]) {
+      const tokens = [...l.tokens];
+      for (const ref of l.refs) tokens[ref.at] = put(ref.kind, ref.name);
+      this.appendContent(page, doc.addStream(fromLatin1("\n" + tokens.join(" ") + "\n"), {}), l.behind ? "back" : "front");
+    }
   }
 
   /** Bir bloğun metnini değiştirir: eski metni siler (görsel/çizgi kalır), yenisini yazar. */
@@ -2199,8 +2312,10 @@ export class PdfEngine {
     try {
       let orig: OrigFont | null = null;
       if (style.originalFont) orig = this.findOriginalFont(pageIndex, style.originalFont, newText);
-      this.removeText(pageIndex, block.lines.map((l) => l.bbox));
+      this.removeText(pageIndex, block.lines.map(eraseBand));
       const first = block.lines[0];
+      // Yazı tamamen silindiyse yazılacak bir şey yok: sayfaya boş yazı tipi/akış eklenmez.
+      if (!newText.trim()) return { overflow: false, bottom: block.bbox[1], fontFallback: false };
       let width = block.bbox[2] - block.bbox[0];
       if (block.lines.length === 1) {
         // Tek satırlık blok: sayfa sağ kenar boşluğuna kadar genişleyebilir (gereksiz kaydırmayı önler).

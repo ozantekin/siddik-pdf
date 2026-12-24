@@ -27,7 +27,7 @@ test("OCR: taranmış sayfayı tanır, arama çalışır, geri alınır", async 
   await expect(page.getByTestId("ocr-progress")).toBeVisible();
   await expect(page.getByText(/OCR tamamlandı/)).toBeVisible({ timeout: 200000 });
   // arama: OCR öncesi sonuç yoktu
-  await page.getByTitle("Bul").or(page.getByTitle("Ara")).first().click();
+  await page.getByTitle("Bul…", { exact: true }).click();
   await page.getByPlaceholder("Belgede ara").fill("ödeme");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/1\/1 sayfa · \d+ eşleşme/)).toBeVisible({ timeout: 10000 });

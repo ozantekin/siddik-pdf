@@ -10,7 +10,8 @@
   "empty": "Bir PDF açmak için “Aç” düğmesini kullanın veya dosyayı buraya sürükleyin.",
   "scanned": "Bu sayfa taranmış bir görüntü; metni doğrudan düzenlenemez.",
   "overflow": "Metin kutuya sığmadı, kutu aşağı doğru büyütüldü. Alttaki içerikle çakışma olabilir.",
-  "fontChanged": "Font değiştirildi: {from} → {to}",
+  "fontChanged": "Belgenin yazı tipi ({from}) bu yazı için yetmedi; benzeri olan {to} kullanıldı.",
+  "tooLong": "Yazı yandaki alana taşıyor olabilir. Gerekirse sağdan boyutu küçültün ya da Geri Al'a basın.",
   "errImage": "Bu görsel okunamadı. PNG veya JPG kullanın.",
   "noTextHere": "Burada işaretlenecek metin yok. Metnin üzerinden sürükleyin.",
   "placeSignature": "İmzanın yerleşeceği yere tıklayın. Esc ile vazgeçin.",
@@ -24,5 +25,5 @@
   "onlyFirst": "Birden fazla dosya seçildi; uygulama tek belgeyle çalıştığı için yalnızca ilki açıldı.",
   "searchPlaceholder": "Belgede ara", "noResults": "Sonuç yok",
   "page": "Sayfa", "of": "/",
-  "format": { "title": "Biçim", "font": "Font", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Düzenlemek için bir metin bloğuna tıklayın. Uygulamak için {commit}, iptal için Esc." }
+  "format": { "title": "Biçim", "font": "Yazı tipi", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Değiştirmek istediğiniz yazıya tıklayın, yazın; boş yere tıklayınca ya da {commit} ile uygulanır. Yazıyı taşımak veya silmek için Shift + tık." }
 }

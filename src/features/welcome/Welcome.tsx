@@ -37,7 +37,7 @@ export function Welcome() {
 
 const STEPS: { title: string; text: string }[] = [
   { title: "1. PDF'i açın", text: "Üstteki “Aç” düğmesine basın veya dosyayı pencereye sürükleyip bırakın. Son açtığınız dosyalar bu ekranda görünür." },
-  { title: "2. Yazıyı düzenleyin", text: "“Metni Düzenle”ye basın, düzeltmek istediğiniz yazıya tıklayın ve yazın. Yanlış yaptıysanız “Geri Al” düğmesi her zaman yanınızda." },
+  { title: "2. Yazıyı düzenleyin", text: "“Metni Düzenle”ye basın, düzeltmek istediğiniz yazıya tıklayın ve yazın; boş yere tıklayınca değişiklik uygulanır. (Yazıya çift tıklamak da düzenlemeyi açar.) Yanlış yaptıysanız “Geri Al” düğmesi her zaman yanınızda." },
   { title: "3. Kaydedin", text: "“Kaydet”e basın. İlk kayıtta dosyanızın bir yedeği ayrıca saklanır; belgeniz asla sessizce bozulmaz." },
   { title: "4. Takılırsanız", text: "“Yardım” menüsünde “Sorun Bildir” var. Bu tanıtımı istediğiniz zaman “Yardım → Tanıtımı Tekrar Göster” ile açabilirsiniz." },
 ];

@@ -5,6 +5,7 @@ import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, copyFile, exists, mkdir, readFile, remove, rename, writeFile } from "@tauri-apps/plugin-fs";
 import { loadRecent, storeRecent, type FileSystem } from "./fs";
 import { baseName as base, pickPdfs } from "./platform";
+import { fitName, siblingPath } from "./filename";
 
 const baseName = (p: string) => base(p) || "belge.pdf";
 /** Kullanıcının seçtiği yola izin ver (genel fs kapsamı yalnızca AppData). */
@@ -35,10 +36,12 @@ export const tauriFs: FileSystem = {
     if (backup && (await exists(path))) {
       await ensureDir("backups");
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      await copyFile(path, `backups/${stamp}_${baseName(path)}`, { fromPathBaseDir: undefined, toPathBaseDir: BaseDirectory.AppData });
+      await copyFile(path, `backups/${stamp}_${fitName(baseName(path), stamp.length + 1)}`, { fromPathBaseDir: undefined, toPathBaseDir: BaseDirectory.AppData });
     }
     await grant(path);
-    const tmp = `${path}.siddik-tmp`;
+    // Ad sınıra yakınsa geçici dosya adı kısaltılır; kısaltılmış ad için de izin istenir.
+    const tmp = siblingPath(path, ".siddik-tmp");
+    if (tmp !== `${path}.siddik-tmp`) await grant(tmp);
     await writeFile(tmp, data);
     await rename(tmp, path);
   },
@@ -73,10 +76,10 @@ export const tauriFs: FileSystem = {
 
   async writeRecovery(name, data) {
     await ensureDir("recovery");
-    await writeFile(`recovery/${name}`, data, AD);
+    await writeFile(`recovery/${fitName(name)}`, data, AD);
   },
   async readRecovery(name) {
-    const f = `recovery/${name}`;
+    const f = `recovery/${fitName(name)}`;
     return (await exists(f, AD)) ? await readFile(f, AD) : null;
   },
   async readPrivate(name) {
@@ -88,7 +91,7 @@ export const tauriFs: FileSystem = {
     await writeFile(`private/${name}`, new TextEncoder().encode(text), AD);
   },
   async clearRecovery(name) {
-    const f = `recovery/${name}`;
+    const f = `recovery/${fitName(name)}`;
     if (await exists(f, AD)) await remove(f, AD);
   },
 };

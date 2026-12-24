@@ -4,7 +4,8 @@ html, body, #root { margin: 0; height: 100%; font-family: system-ui, "Segoe UI",
 header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .menubar { display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
 .menubar strong { margin-right: 8px; }
-.menubar .title { margin-left: auto; color: #666; }
+.menubar .title { margin-left: auto; color: #666; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menubar > * { flex-shrink: 0; } .menubar > .title { flex-shrink: 1; }
 .menu { position: relative; }
 .menu > button, .toolbar button { border: 0; background: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; font: inherit; }
 .menu > button:hover, .toolbar button:hover:not(:disabled) { background: #eceef2; }
@@ -27,11 +28,11 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .thumb.active { background: #cfe0ff; }
 .thumb span { font-size: 11px; color: #555; }
 .viewer { flex: 1; overflow: auto; padding: 12px 16px; }
-.page { position: relative; background: #fff; margin: 0 auto 12px; box-shadow: 0 1px 4px #0003; }
+.page { position: relative; isolation: isolate; background: #fff; margin: 0 auto 12px; box-shadow: 0 1px 4px #0003; }
 .hit { position: absolute; background: #ffe60066; pointer-events: none; }
 .block { position: absolute; outline: 1px dashed #4a8cf7; cursor: text; }
 .block:hover { background: #4a8cf71a; }
-.editor { position: absolute; resize: none; border: 1.5px solid #1a73e8; background: #fffffff0; padding: 0; margin: 0; outline: none; overflow: hidden; z-index: 5; }
+.editor { position: absolute; resize: none; border: 1.5px solid #1a73e8; background: #fffffff0; padding: 0; margin: 0; outline: none; overflow: hidden; z-index: 10000; }
 .panel { width: 240px; background: #fff; border-left: 1px solid #d5d7db; padding: 12px; overflow: auto; }
 .panel h3 { margin: 0 0 10px; }
 .panel label { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
@@ -149,3 +150,12 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 
 /* Test (beta) sürümü ibaresi */
 .betabadge { margin-left: 8px; padding: 1px 6px; border-radius: 8px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; vertical-align: middle; }
+
+/* Uzun dosya adları taşmasın; tam ad ipucunda */
+.menu-pop { max-width: min(420px, 90vw); }
+.menu-pop button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-pop button kbd { flex-shrink: 0; margin-left: 12px; }
+.welcome .recent { max-width: min(520px, 90vw); }
+.welcome .recent button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toolbar button.unsaved:not(:disabled) { background: #1a73e8; color: #fff; }
+.toolbar button.unsaved:hover:not(:disabled) { background: #1765cc; }

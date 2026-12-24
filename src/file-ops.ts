@@ -10,7 +10,7 @@ import { docSummary } from "./diagnostics/scrub";
 import { createRecoveryScheduler } from "./recovery";
 import { recoverAfterCrash } from "./crash";
 import { useStore } from "./store";
-import { refreshHistory } from "./features/edit-text/actions";
+import { commitEdit, refreshHistory } from "./features/edit-text/actions";
 
 const set = useStore.getState().set;
 let backedUp = false;
@@ -30,6 +30,7 @@ function err(e: unknown) {
  * "Kaydet" seçilip kayıt tamamlanamazsa (ör. Farklı Kaydet iptal) devam edilmez.
  */
 export async function confirmDiscard(): Promise<boolean> {
+  await commitEdit(); // açık düzenleme kutusundaki yazı sessizce kaybolmasın
   if (!useStore.getState().dirty) return true;
   const c = await askUnsaved();
   if (c === "cancel") return false;
@@ -89,6 +90,9 @@ export async function openDialog(): Promise<void> {
 }
 
 export async function saveFile(forceAs = false): Promise<void> {
+  await commitEdit(); // kutu açıkken Kaydet: yazılan da dosyaya girer
+  const before = useStore.getState().notice;
+  const warning = before?.kind === "warn" ? before.text : null;
   const { path, fileName } = useStore.getState();
   if (!fileName) return;
   const fs = await getFs();
@@ -107,7 +111,7 @@ export async function saveFile(forceAs = false): Promise<void> {
     await engine.markSaved();
     await fs.clearRecovery(recoveryKey(fileName));
     logInfo("kaydedildi", { boyutKB: Math.round(data.length / 1024), sureMs: Math.round(performance.now() - t0) });
-    set({ dirty: false, notice: { kind: "info", text: t("saved") } });
+    set({ dirty: false, notice: warning ? { kind: "warn", text: `${t("saved")} ${warning}` } : { kind: "info", text: t("saved") } });
   } catch (e) {
     err(e);
   }
@@ -153,13 +157,13 @@ export async function handleCrash(e: unknown, workerDied: boolean): Promise<void
 
 export async function undo(): Promise<void> {
   if (await engine.undo()) {
-    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null });
+    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null, notice: null });
     await refreshHistory();
   }
 }
 export async function redo(): Promise<void> {
   if (await engine.redo()) {
-    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null });
+    set({ sizes: await engine.allPageSizes(), version: useStore.getState().version + 1, editing: null, selection: null, notice: null });
     await refreshHistory();
   }
 }

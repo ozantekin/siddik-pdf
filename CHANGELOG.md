@@ -5,6 +5,23 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Düzeltildi
+- "Metni Düzenle"de bir yazıya tıklayınca sayfanın üstündeki çapraz filigran açılıyordu; artık tıklanan yazı açılıyor.
+- Filigranlı belgelerde bir yazı değiştirilince filigranın harfleri siliniyordu.
+- Daha önce bu programla kaydedilmiş bir belge yeniden düzenlenince başka yazılar (ör. bir tarih) bozulabiliyordu.
+- Bazı belgelerde eklenen yazı ya da görsel ters ve yanlış yere geliyordu.
+- Sık satırlı tablolarda bir hücre değiştirilince komşu satır silinebiliyordu.
+- Tek satırı vurgulamak sayfanın başka yerlerini de boyayabiliyordu.
+- Yazı kutusu açıkken Kaydet'e basmak ya da başka dosya açmak yazılanı kaybettirebiliyordu.
+- Çok uzun dosya adlarında kayıt, yedek ve kurtarma başarısız olabiliyordu; uzun adlar artık ekranda taşmıyor, tamamı üzerine gelince görünüyor.
+
+### Değişti
+- Düzenlemek için yazıya bir kez tıklamak yeterli; boş yere tıklayınca değişiklik uygulanır. Taşımak veya silmek için Shift + tık.
+- Belgeyi okurken bir yazıya çift tıklamak doğrudan onu düzenlemeye açar.
+- Kaydedilmemiş değişiklik varken "Kaydet" düğmesi mavi görünür.
+- Yazı kutusu yazdıkça genişler; yazı yandaki yazının üstüne taşıyorsa uyarılır. Kutunun yanında "Vazgeç" ve "Bu yazıyı sil" düğmeleri var.
+- "Belgenin yazı tipi" seçeneği listede açıkça görünüyor.
+
 ## [1.2.1] - 2026-12-21
 
 ### Değişti

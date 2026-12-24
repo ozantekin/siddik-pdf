@@ -9,9 +9,11 @@ import { NoteLayer } from "../notes/NoteLayer";
 import { FormLayer } from "../form/FormLayer";
 import { MarkupLayer } from "../annotate/MarkupLayer";
 import { placeSignature } from "../signature/actions";
-import { startEdit } from "../edit-text/actions";
+import { commitEdit, startEdit } from "../edit-text/actions";
+import { setMode } from "../../commands";
 
 const GAP = 12;
+const boxArea = (r: [number, number, number, number]) => (r[2] - r[0]) * (r[3] - r[1]);
 export const PAGE_GAP = GAP;
 
 export function PageView({ index, width, height }: { index: number; width: number; height: number }) {
@@ -21,6 +23,13 @@ export function PageView({ index, width, height }: { index: number; width: numbe
   const [url, setUrl] = useState<string>();
   const [blocks, setBlocks] = useState<TextBlock[]>([]);
   const [images, setImages] = useState<ImageObj[]>([]);
+
+  // Küçük kutular üstte: geniş bir yazı ya da arka plan görseli tıklamayı yutmasın (DOM sırası okuma sırası olarak kalır).
+  const layer = new Map(
+    [...blocks.map((b) => ({ id: b.id, area: boxArea(b.bbox) })), ...images.map((im) => ({ id: "i" + im.id, area: boxArea(im.bbox) }))]
+      .sort((p, q) => q.area - p.area)
+      .map((x, i) => [x.id, i + 1]),
+  );
 
   useEffect(() => {
     const el = ref.current!;
@@ -72,8 +81,25 @@ export function PageView({ index, width, height }: { index: number; width: numbe
       data-page={index}
       className="page"
       style={{ width: width * zoom, height: height * zoom, marginBottom: GAP, cursor: mode === "add-text" ? "text" : mode === "place-signature" ? "crosshair" : "default" }}
+      onDoubleClick={(e) => {
+        // Görüntüleme kipinde bir yazıya çift tıklamak doğrudan düzenlemeye götürür.
+        if (mode !== "view" || useStore.getState().readOnly) return;
+        const r = ref.current!.getBoundingClientRect();
+        const x = (e.clientX - r.left) / zoom, y = (e.clientY - r.top) / zoom;
+        void engine.getTextBlocks(index).then(async (list) => {
+          const hit = list
+            .filter((b) => x >= b.bbox[0] - 2 && x <= b.bbox[2] + 2 && y >= b.bbox[1] - 2 && y <= b.bbox[3] + 2)
+            .sort((p, q) => boxArea(p.bbox) - boxArea(q.bbox))[0];
+          if (!hit) return;
+          await setMode("edit-text");
+          await startEdit(index, hit);
+        });
+      }}
       onClick={(e) => {
-        if (mode === "edit-text") set({ selection: null });
+        if (mode === "edit-text") {
+          set({ selection: null });
+          if (editing) void commitEdit(); // sayfada boş yere tıklamak değişikliği uygular
+        }
         if (mode === "place-signature") {
           const r0 = ref.current!.getBoundingClientRect();
           void placeSignature(index, (e.clientX - r0.left) / zoom, (e.clientY - r0.top) / zoom);
@@ -95,22 +121,23 @@ export function PageView({ index, width, height }: { index: number; width: numbe
           return (
             <div
               key={b.id}
+              data-testid="block"
               className={"block" + (isSel ? " sel" : "") + (b.locked ? " locked" : "")}
-              title={b.locked ?? "Seçmek için tıklayın, düzenlemek için çift tıklayın"}
-              style={{ left: b.bbox[0] * zoom - 2, top: b.bbox[1] * zoom - 2, width: (b.bbox[2] - b.bbox[0]) * zoom + 4, height: (b.bbox[3] - b.bbox[1]) * zoom + 4 }}
+              title={b.locked ?? "Düzenlemek için tıklayın (taşımak veya silmek için Shift + tık)"}
+              style={{ zIndex: layer.get(b.id), left: b.bbox[0] * zoom - 2, top: b.bbox[1] * zoom - 2, width: (b.bbox[2] - b.bbox[0]) * zoom + 4, height: (b.bbox[3] - b.bbox[1]) * zoom + 4 }}
               onClick={(e) => {
                 e.stopPropagation();
-                set({ selection: { kind: "text", page: index, block: b } });
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
+                if (e.shiftKey) {
+                  set({ selection: { kind: "text", page: index, block: b } });
+                  return;
+                }
                 set({ selection: null });
                 void startEdit(index, b);
               }}
             />
           );
         })}
-      {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} />)}
+      {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} z={layer.get("i" + im.id)} />)}
       {mode === "draw" && <DrawLayer page={index} />}
       {mode === "note" && <NoteLayer page={index} />}
       {mode === "form" && <FormLayer page={index} />}

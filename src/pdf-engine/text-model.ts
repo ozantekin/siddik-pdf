@@ -12,6 +12,10 @@ export interface TextLine {
   bold: boolean;
   italic: boolean;
   vertical?: boolean;
+  /** Döndürülmüş (90°/180°/270°) yazı */
+  rotated?: boolean;
+  /** Çapraz (filigran niteliğinde) yazı: düzenleme kutusu gösterilmez */
+  skewed?: boolean;
 }
 
 export interface TextBlock {

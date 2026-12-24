@@ -125,3 +125,23 @@ export function splitCells(block: TextBlock): TextBlock[] {
   if (groups.size === 1) return [block];
   return [...groups.values()].map((lines, k) => ({ ...block, id: k === 0 ? block.id : `${block.id}.${k}`, lines, bbox: boxOf(lines) }));
 }
+
+/**
+ * Aynı görsel satıra düşen parçaları (geniş boşlukla ayrılmış sözcükler) tek satırda birleştirir; yoksa
+ * düzenleyicide alt alta dizilir, satır sayısı ve hiza yanlış algılanır, yeniden yazınca metin taşar.
+ */
+export function joinRows(block: TextBlock): TextBlock {
+  const rows: TextLine[][] = [];
+  for (const l of block.lines) {
+    const row = rows.find((r) => Math.abs(r[0].y - l.y) < Math.max(r[0].size, l.size) * 0.35);
+    if (row) row.push(l);
+    else rows.push([l]);
+  }
+  if (rows.length === block.lines.length) return block;
+  const lines = rows.map((r) => {
+    const sorted = [...r].sort((a, b) => a.x - b.x);
+    const main = sorted.reduce((a, b) => (b.text.length > a.text.length ? b : a));
+    return { ...main, x: sorted[0].x, y: sorted[0].y, text: sorted.map((l) => l.text.trim()).join(" "), bbox: boxOf(sorted) };
+  });
+  return { ...block, lines, bbox: boxOf(lines) };
+}
